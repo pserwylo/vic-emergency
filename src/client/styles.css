@@ -242,7 +242,38 @@ body {
 
 .fire-page__range {
     width: 100%;
+}
+
+.fire-page__speed {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    color: #444;
+}
+
+.fire-page__speed select {
+    font: inherit;
+    padding: 0.2rem;
+}
+
+.fire-page__track {
     margin-bottom: 0.75rem;
+}
+
+.fire-page__ticks {
+    position: relative;
+    height: 10px;
+    width: 100%;
+}
+
+.fire-page__tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: #d3432a;
+    opacity: 0.45;
 }
 
 .simple-page {

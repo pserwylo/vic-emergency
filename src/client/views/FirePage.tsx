@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
-import { Pause, Play, Repeat } from 'lucide-react';
+import { Gauge, Pause, Play, Repeat } from 'lucide-react';
 import { MapView } from '../components/MapView';
 import { fetchFire, fetchFireGeojson, fetchFireMembers } from '../lib/api';
 import type { FireDetail, FireMember } from '../lib/api';
 import type { BBox } from '../lib/url';
 import { parseShareState, serializeShareState } from '../lib/url';
-import { formatDate } from '../lib/time';
+import { MIN_SPAN, SPEEDS, clamp, formatFull } from '../lib/time';
 
 const noop = () => undefined;
 
@@ -18,8 +18,6 @@ const BURN_STYLE = {
     fillColor: '#000000',
     fillOpacity: 0.3,
 };
-
-const STEP_MS = 600;
 
 type FireProperties = { featureId?: string; changedAt?: string };
 
@@ -60,47 +58,93 @@ export function FirePage() {
     const [collection, setCollection] = useState<FeatureCollection | null>(null);
     const [members, setMembers] = useState<FireMember[]>([]);
     const [error, setError] = useState<string | null>(null);
-    const [index, setIndex] = useState(0);
+    const [cursor, setCursor] = useState<number | null>(null);
     const [playing, setPlaying] = useState(() => initial?.playing ?? false);
     const [loop, setLoop] = useState(() => initial?.loop ?? false);
+    const [speedIndex, setSpeedIndex] = useState(() => {
+        const speed = initial?.speed;
+        return speed != null && speed >= 0 && speed < SPEEDS.length ? Math.floor(speed) : 0;
+    });
+
+    const cursorRef = useRef(cursor);
+    useEffect(() => {
+        cursorRef.current = cursor;
+    }, [cursor]);
 
     useEffect(() => {
         Promise.all([fetchFire(slug), fetchFireGeojson(slug), fetchFireMembers(slug)])
             .then(([detail, geojson, memberRows]) => {
+                const sorted = [...memberRows].sort(
+                    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+                );
                 setFire(detail);
                 setCollection(geojson);
-                setMembers(memberRows);
-                setIndex((initial?.playing ?? false) ? 0 : Math.max(0, memberRows.length - 1));
+                setMembers(sorted);
+                const first = sorted.length > 0 ? Date.parse(sorted[0].created_at) : 0;
+                const last =
+                    sorted.length > 0 ? Date.parse(sorted[sorted.length - 1].created_at) : 0;
+                const start =
+                    initial?.time != null
+                        ? clamp(initial.time, first, last)
+                        : (initial?.playing ?? false)
+                          ? first
+                          : last;
+                setCursor(start);
+
+                if (initial?.speed == null && sorted.length > 1) {
+                    const playbackSpan = Math.max(last - first, MIN_SPAN);
+                    let bestIndex = 0;
+                    let bestDiff = Infinity;
+                    SPEEDS.forEach((speed, index) => {
+                        const diff = Math.abs(playbackSpan / speed.msPerSecond - 15);
+                        if (diff < bestDiff) {
+                            bestDiff = diff;
+                            bestIndex = index;
+                        }
+                    });
+                    setSpeedIndex(bestIndex);
+                }
             })
             .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     }, [slug, initial]);
 
-    const times = useMemo(
-        () => members.map((m) => Date.parse(m.created_at)).sort((a, b) => a - b),
-        [members],
-    );
-    const selectedTime = times[index] ?? 0;
+    const times = useMemo(() => members.map((m) => Date.parse(m.created_at)), [members]);
+    const first = times[0] ?? 0;
+    const last = times[times.length - 1] ?? 0;
+    const span = Math.max(last - first, MIN_SPAN);
 
     const bounds = useMemo(
         () => (collection == null ? null : computeBounds(collection)),
         [collection],
     );
 
-    // One snippet at a time: the current snapshot only, no layering.
-    const currentFeature = useMemo<Feature<Geometry, FireProperties> | null>(() => {
-        if (collection == null) {
+    // The snapshot shown is the latest one at or before the time cursor.
+    const currentMember = useMemo(() => {
+        if (cursor == null || members.length === 0) {
             return null;
         }
-        const member = members[index];
-        if (member == null) {
+        let best: FireMember | null = null;
+        for (const member of members) {
+            if (Date.parse(member.created_at) <= cursor) {
+                best = member;
+            } else {
+                break;
+            }
+        }
+        return best ?? members[0];
+    }, [members, cursor]);
+
+    const currentFeature = useMemo<Feature<Geometry, FireProperties> | null>(() => {
+        if (collection == null || currentMember == null) {
             return null;
         }
         const feature = collection.features.find(
             (candidate) =>
-                (candidate.properties as FireProperties | null)?.featureId === member.feature_id,
+                (candidate.properties as FireProperties | null)?.featureId ===
+                currentMember.feature_id,
         );
         return (feature as Feature<Geometry, FireProperties> | undefined) ?? null;
-    }, [collection, members, index]);
+    }, [collection, currentMember]);
 
     const singleCollection = useMemo<FeatureCollection>(
         () => ({
@@ -110,45 +154,54 @@ export function FirePage() {
         [currentFeature],
     );
 
-    // Advance one snapshot per tick; stop at the end unless looping.
+    // Playback advances along map-time, not snapshot count. Gaps simply hold the last snapshot.
     useEffect(() => {
         if (!playing || times.length <= 1) {
             return;
         }
-        const id = window.setInterval(() => {
-            setIndex((previous) => {
-                const next = previous + 1;
-                if (next < times.length) {
-                    return next;
+        const msPerSecond = SPEEDS[speedIndex].msPerSecond;
+        let frame = 0;
+        let previous = performance.now();
+        const step = (now: number) => {
+            const dt = now - previous;
+            previous = now;
+            const current = cursorRef.current ?? last;
+            let next = current + msPerSecond * (dt / 1000);
+            if (next >= last) {
+                if (loop) {
+                    next = first + ((next - last) % span);
+                } else {
+                    cursorRef.current = last;
+                    setCursor(last);
+                    setPlaying(false);
+                    return;
                 }
-                return loop ? 0 : previous;
-            });
-        }, STEP_MS);
-        return () => window.clearInterval(id);
-    }, [playing, loop, times.length]);
-
-    useEffect(() => {
-        if (playing && !loop && times.length > 1 && index >= times.length - 1) {
-            setPlaying(false);
-        }
-    }, [playing, loop, index, times.length]);
+            }
+            cursorRef.current = next;
+            setCursor(next);
+            frame = requestAnimationFrame(step);
+        };
+        frame = requestAnimationFrame(step);
+        return () => cancelAnimationFrame(frame);
+    }, [playing, loop, speedIndex, times, first, last, span]);
 
     useEffect(() => {
         const next = serializeShareState({
             bbox: null,
             from: null,
             to: null,
-            time: null,
-            speed: null,
+            time: playing ? null : cursor == null ? null : Math.round(cursor),
+            speed: speedIndex,
             playing,
             loop,
         });
         window.history.replaceState(null, '', `${window.location.pathname}${next}`);
-    }, [playing, loop]);
+    }, [playing, loop, speedIndex, cursor]);
 
     const togglePlay = () => {
-        if (!playing && !loop && index >= times.length - 1) {
-            setIndex(0);
+        if (!playing && !loop && cursor != null && cursor >= last) {
+            cursorRef.current = first;
+            setCursor(first);
         }
         setPlaying((previous) => !previous);
     };
@@ -161,11 +214,12 @@ export function FirePage() {
         );
     }
 
-    if (fire == null) {
+    if (fire == null || cursor == null) {
         return <div className="app-message">Loading fire…</div>;
     }
 
     const displayName = fire.public_name ?? fire.official_name ?? fire.names[0]?.text ?? fire.slug;
+    const step = Math.max(1, Math.round(span / 2000));
 
     return (
         <div className="fire-page">
@@ -200,7 +254,7 @@ export function FirePage() {
                     <MapView
                         collection={singleCollection}
                         highlights={null}
-                        selectedTime={selectedTime}
+                        selectedTime={cursor}
                         initialBounds={bounds}
                         onBoundsChange={noop}
                         featureStyle={BURN_STYLE}
@@ -232,23 +286,46 @@ export function FirePage() {
                         >
                             <Repeat size={16} aria-hidden />
                         </button>
-                        <span className="fire-page__readout">
-                            {formatDate(selectedTime)}
-                            {times.length > 1 ? ` · ${index + 1}/${times.length}` : ''}
-                        </span>
+                        <label className="fire-page__speed">
+                            <Gauge size={16} aria-hidden />
+                            <select
+                                value={speedIndex}
+                                onChange={(event) => setSpeedIndex(Number(event.target.value))}
+                                aria-label="Playback speed"
+                            >
+                                {SPEEDS.map((speed, index) => (
+                                    <option key={speed.label} value={index}>
+                                        {speed.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <span className="fire-page__readout">{formatFull(cursor)}</span>
                     </div>
 
-                    <input
-                        type="range"
-                        className="fire-page__range"
-                        min={0}
-                        max={Math.max(0, times.length - 1)}
-                        value={index}
-                        onChange={(event) => {
-                            setPlaying(false);
-                            setIndex(Number(event.target.value));
-                        }}
-                    />
+                    <div className="fire-page__track">
+                        <div className="fire-page__ticks">
+                            {times.map((time, index) => (
+                                <span
+                                    key={`${time}-${index}`}
+                                    className="fire-page__tick"
+                                    style={{ left: `${((time - first) / span) * 100}%` }}
+                                />
+                            ))}
+                        </div>
+                        <input
+                            type="range"
+                            className="fire-page__range"
+                            min={first}
+                            max={last}
+                            step={step}
+                            value={cursor}
+                            onChange={(event) => {
+                                setPlaying(false);
+                                setCursor(Number(event.target.value));
+                            }}
+                        />
+                    </div>
 
                     {fire.names.length > 0 && (
                         <section>
