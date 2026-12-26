@@ -17,7 +17,7 @@ const run = async () => {
     if (args.length > 0) {
         try {
             date = new Date(args[0]);
-        } catch (e) {
+        } catch {
             console.log(`Unable to parse date "${args[0]}. Should be in ISO format.`);
             printUsage();
         }

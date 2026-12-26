@@ -49,7 +49,7 @@ export const fetchUniqueTimePoints = async () => {
         .select(['removed_at as time_point'])
         .where('removed_at', 'is not', null);
 
-    // @ts-ignore It thinks removed_at is string|null, but there is a "WHERE is not null"
+    // @ts-expect-error It thinks removed_at is string|null, but there is a "WHERE is not null"
     const dates = await createdAtQuery.union(removedAtQuery).distinct().execute();
 
     return dates.map((d) => new Date(d.time_point));

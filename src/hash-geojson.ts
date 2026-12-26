@@ -10,7 +10,7 @@ export const hashGeojson = (geojson: GeoJSON) => {
     // Therefore, remove the "properties" before hashing.
     const toHash: GeoJSON = { ...geojson };
     if (toHash.type === 'FeatureCollection') {
-        // @ts-ignore
+        // @ts-expect-error properties only exists on the FeatureCollection type at runtime.
         delete toHash['properties'];
     }
     return hashJson(toHash);
@@ -20,6 +20,6 @@ export const hashGeometry = (geometry: Geometry) => {
     return hashJson(geometry);
 };
 
-const hashJson = (json: any) => {
+const hashJson = (json: unknown) => {
     return createHash('sha256').update(JSON.stringify(json)).digest('hex');
 };

@@ -19,7 +19,7 @@ export const importGeoJson = async (geoJson: GeoJSON) => {
     if (geoJson.type !== 'FeatureCollection') {
         logger.warn(`Expected FeatureCollection but found ${geoJson.type}. Skipping import.`);
     } else {
-        // @ts-ignore
+        // @ts-expect-error properties only exists on the FeatureCollection type at runtime.
         const updateDate = new Date(geoJson['properties'].lastUpdated);
 
         // Parallel version, harder to follow the logs. Enable again when stable.

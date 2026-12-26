@@ -1,6 +1,6 @@
 import { Kysely } from 'kysely';
 
-export async function up(db: Kysely<any>): Promise<void> {
+export async function up(db: Kysely<unknown>): Promise<void> {
     await db.schema
         .createTable('import_job')
         .addColumn('created_at', 'datetime', (col) => col.notNull())
@@ -27,7 +27,7 @@ export async function up(db: Kysely<any>): Promise<void> {
         .execute();
 }
 
-export async function down(db: Kysely<any>): Promise<void> {
+export async function down(db: Kysely<unknown>): Promise<void> {
     await db.schema.dropTable('geometry').execute();
     await db.schema.dropTable('feature').execute();
 }

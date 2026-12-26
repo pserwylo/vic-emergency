@@ -12,7 +12,7 @@ const summariseFeatureCollectionProperties = (geojson: GeoJSON) => {
         throw new Error('Expected geojson to be of type FeatureCollection.');
     }
 
-    const propertiesCount = new Map<string, Map<any, number>>();
+    const propertiesCount = new Map<string, Map<unknown, number>>();
     const features = geojson.features.map((feature) => feature.properties);
 
     const props: string[] = [
@@ -31,9 +31,9 @@ const summariseFeatureCollectionProperties = (geojson: GeoJSON) => {
     ];
 
     features.forEach((feature) => {
-        props.forEach((prop: any) => {
+        props.forEach((prop) => {
             const value = feature![prop];
-            const existingProperties = propertiesCount.get(prop) ?? new Map<string, number>();
+            const existingProperties = propertiesCount.get(prop) ?? new Map<unknown, number>();
             const count = existingProperties.get(value) ?? 0;
             existingProperties.set(value, count + 1);
             propertiesCount.set(prop, existingProperties);
@@ -51,7 +51,7 @@ const run = async () => {
     logger.info(JSON.stringify(summary, replacer, '  '));
 };
 
-function replacer(key: string, value: any) {
+function replacer(key: string, value: unknown) {
     if (value instanceof Map) {
         return Object.fromEntries(value.entries());
     } else {
