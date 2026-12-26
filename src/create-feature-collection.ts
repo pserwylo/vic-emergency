@@ -1,19 +1,29 @@
 import { FeatureCollection, Geometry } from 'geojson';
 
-export const createFeatureCollection = (
-    geoJson: { id: string; location: string | null; geometry: string }[],
-) => {
-    const collection: FeatureCollection = {
-        type: 'FeatureCollection',
-        features: geoJson.map((f) => ({
-            type: 'Feature',
-            id: f.id,
-            properties: {
-                location: f.location,
-            },
-            geometry: JSON.parse(f.geometry) as Geometry,
-        })),
-    };
+type GeoJsonRow = { id: string; location: string | null; geometry: string };
 
-    return collection;
-};
+const toFeature = (row: GeoJsonRow, change?: 'created' | 'removed') => ({
+    type: 'Feature' as const,
+    id: row.id,
+    properties: {
+        location: row.location,
+        ...(change != null ? { change } : {}),
+    },
+    geometry: JSON.parse(row.geometry) as Geometry,
+});
+
+export const createFeatureCollection = (geoJson: GeoJsonRow[]): FeatureCollection => ({
+    type: 'FeatureCollection',
+    features: geoJson.map((row) => toFeature(row)),
+});
+
+export const createChangeCollection = (changed: {
+    created: GeoJsonRow[];
+    removed: GeoJsonRow[];
+}): FeatureCollection => ({
+    type: 'FeatureCollection',
+    features: [
+        ...changed.created.map((row) => toFeature(row, 'created')),
+        ...changed.removed.map((row) => toFeature(row, 'removed')),
+    ],
+});

@@ -491,9 +491,9 @@ export function Timeline({
             </div>
 
             <p className="timeline__hint">
-                Drag the detailed axis to pan, scroll to zoom, click to pick a time. Drag the
-                overview to zoom into a range; double-click it to reset. {formatDate(fullStart)} –{' '}
-                {formatDate(fullEnd)}.
+                Drag the detailed axis to pan, scroll to zoom, click a time point to jump to the
+                boundaries that changed then. Drag the overview to zoom into a range; double-click
+                it to reset. {formatDate(fullStart)} – {formatDate(fullEnd)}.
             </p>
         </div>
     );

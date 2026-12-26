@@ -17,3 +17,12 @@ export async function fetchFeatureCollection(at: number): Promise<FeatureCollect
     }
     return (await response.json()) as FeatureCollection;
 }
+
+export async function fetchChanges(at: number): Promise<FeatureCollection> {
+    const date = new Date(at).toISOString();
+    const response = await fetch(`/api/features/${date}/changes`);
+    if (!response.ok) {
+        throw new Error(`Failed to load changes (${response.status})`);
+    }
+    return (await response.json()) as FeatureCollection;
+}

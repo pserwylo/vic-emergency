@@ -82,6 +82,26 @@ export const fetchGeoJson = async (date: Date) => {
     return await query.execute();
 };
 
+export const fetchChangedGeoJson = async (date: Date) => {
+    const iso = date.toISOString();
+
+    const createdQuery = db
+        .selectFrom('feature')
+        .innerJoin('geometry', 'feature.id', 'geometry.feature_id')
+        .where('geometry.created_at', '=', iso)
+        .select(['feature.id', 'feature.location', 'geometry.geometry']);
+
+    const removedQuery = db
+        .selectFrom('feature')
+        .innerJoin('geometry', 'feature.id', 'geometry.feature_id')
+        .where('geometry.removed_at', '=', iso)
+        .select(['feature.id', 'feature.location', 'geometry.geometry']);
+
+    const [created, removed] = await Promise.all([createdQuery.execute(), removedQuery.execute()]);
+
+    return { created, removed };
+};
+
 export const deactivateRemovedFeatures = async (
     activeFeatures: Feature<Geometry, EmergencyVicProperties>[],
     updateDate: Date,

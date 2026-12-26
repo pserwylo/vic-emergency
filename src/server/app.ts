@@ -1,8 +1,8 @@
 import path from 'node:path';
 import express from 'express';
 import logger from '../logger';
-import { fetchGeoJson, fetchUniqueTimePoints } from '../db';
-import { createFeatureCollection } from '../create-feature-collection';
+import { fetchChangedGeoJson, fetchGeoJson, fetchUniqueTimePoints } from '../db';
+import { createChangeCollection, createFeatureCollection } from '../create-feature-collection';
 import { CronJob } from 'cron';
 import { fetchGeojson } from '../fetch-geojson';
 import { maybeImportGeoJson } from '../import-geojson';
@@ -25,6 +25,13 @@ app.get('/api/features/:date/geojson', async (req, res) => {
 
     const featureCollection = createFeatureCollection(geoJson);
     res.json(featureCollection);
+});
+
+app.get('/api/features/:date/changes', async (req, res) => {
+    const date = new Date(req.params.date);
+    const changed = await fetchChangedGeoJson(date);
+
+    res.json(createChangeCollection(changed));
 });
 
 const cronMins = 10;

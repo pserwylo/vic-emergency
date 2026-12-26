@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureCollection } from 'geojson';
 import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
-import { fetchFeatureCollection, fetchTimepoints } from './lib/api';
+import { fetchChanges, fetchFeatureCollection, fetchTimepoints } from './lib/api';
 import { SPEEDS, resolveTimepoint } from './lib/time';
 
 export function App() {
@@ -13,6 +13,8 @@ export function App() {
     const [playing, setPlaying] = useState(false);
     const [speedIndex, setSpeedIndex] = useState(0);
     const [collection, setCollection] = useState<FeatureCollection | null>(null);
+    const [focus, setFocus] = useState<{ timepoint: number; requestId: number } | null>(null);
+    const [highlights, setHighlights] = useState<FeatureCollection | null>(null);
 
     const selectedTimeRef = useRef<number | null>(selectedTime);
     useEffect(() => {
@@ -60,6 +62,35 @@ export function App() {
     }, [activeTimepoint]);
 
     useEffect(() => {
+        if (focus == null) {
+            return;
+        }
+        let cancelled = false;
+        fetchChanges(focus.timepoint)
+            .then((changed) => {
+                if (!cancelled) {
+                    setHighlights(changed);
+                }
+            })
+            .catch(() => {
+                /* transient fetch errors are ignored */
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [focus]);
+
+    useEffect(() => {
+        if (focus == null || activeTimepoint == null) {
+            return;
+        }
+        if (focus.timepoint !== activeTimepoint) {
+            setFocus(null);
+            setHighlights(null);
+        }
+    }, [activeTimepoint, focus]);
+
+    useEffect(() => {
         if (!playing || timepoints == null) {
             return;
         }
@@ -92,10 +123,21 @@ export function App() {
         return () => cancelAnimationFrame(frame);
     }, [playing, speedIndex, timepoints]);
 
-    const handleSelectTime = useCallback((time: number) => {
-        setPlaying(false);
-        setSelectedTime(time);
-    }, []);
+    const handleSelectTime = useCallback(
+        (time: number) => {
+            setPlaying(false);
+            setSelectedTime(time);
+            if (timepoints == null) {
+                return;
+            }
+            const timepoint = resolveTimepoint(timepoints, time);
+            setFocus((previous) => ({
+                timepoint,
+                requestId: (previous?.requestId ?? 0) + 1,
+            }));
+        },
+        [timepoints],
+    );
 
     const handleChangeViewRange = useCallback((range: [number, number]) => {
         setViewRange(range);
@@ -118,7 +160,7 @@ export function App() {
 
     return (
         <div className="app">
-            <MapView collection={collection} />
+            <MapView collection={collection} highlights={highlights} />
             <Timeline
                 timepoints={timepoints}
                 selectedTime={selectedTime}
