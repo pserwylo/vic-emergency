@@ -2,6 +2,11 @@
     "version": "0.0.1",
     "main": "scraper.js",
     "dependencies": {
+        "@emotion/react": "^11.14.0",
+        "@emotion/styled": "^11.14.1",
+        "@mui/icons-material": "^9.6.0",
+        "@mui/material": "^9.6.0",
+        "@mui/x-data-grid": "^9.20.0",
         "@types/better-sqlite3": "^9.6.0",
         "@types/geojson": "^7946.0.16",
         "axios": "^1.23.0",
@@ -15,6 +20,7 @@
         "lucide-react": "^1.96.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
+        "react-router-dom": "^7.18.8",
         "winston": "^3.19.0"
     },
     "devDependencies": {
@@ -49,6 +55,8 @@
         "download:import": "ts-node src/bin/import.ts",
         "download:read-geojson": "ts-node src/bin/read-geojson-from-db.ts",
         "download:show-all-timepoints": "ts-node src/bin/show-all-timepoints.ts",
+        "fires:seed": "ts-node src/bin/seed-fires.ts",
+        "press:ingest": "ts-node src/bin/ingest-press.ts",
         "lint": "eslint --debug .",
         "lint:fix": "eslint --fix ./src --ext .ts",
         "server:start": "ts-node src/server/app.ts"

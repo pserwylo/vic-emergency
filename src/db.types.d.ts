@@ -18,6 +18,49 @@ export interface Feature {
     updated_at: string;
 }
 
+export interface Fire {
+    created_at: string;
+    first_seen_at: string;
+    id: string;
+    kind: string;
+    last_seen_at: string;
+    official_name: string | null;
+    parent_fire_id: string | null;
+    peak_area_km2: number;
+    public_name: string | null;
+    significance: string;
+    significance_score: number;
+    slug: string;
+    snapshot_count: number;
+    span_days: number;
+    status: string;
+    updated_at: string;
+}
+
+export interface FireEvent {
+    actor_id: string | null;
+    at: string;
+    detail: string | null;
+    fire_id: string;
+    id: Generated<number | null>;
+    kind: string;
+}
+
+export interface FireMember {
+    confidence: number | null;
+    created_at: string;
+    feature_id: string;
+    fire_id: string;
+    method: string;
+}
+
+export interface FireName {
+    created_at: string;
+    fire_id: string;
+    source: string;
+    text: string;
+}
+
 export interface Geometry {
     created_at: string;
     feature_id: string;
@@ -60,10 +103,27 @@ export interface IncidentVersion {
     status: string | null;
 }
 
+export interface PressReference {
+    created_at: string;
+    fire_id: string | null;
+    id: Generated<number | null>;
+    matched_term: string | null;
+    published_at: string | null;
+    publisher: string | null;
+    relevance: number | null;
+    title: string;
+    url: string;
+}
+
 export interface DB {
     feature: Feature;
+    fire: Fire;
+    fire_event: FireEvent;
+    fire_member: FireMember;
+    fire_name: FireName;
     geometry: Geometry;
     import_job: ImportJob;
     incident: Incident;
     incident_version: IncidentVersion;
+    press_reference: PressReference;
 }

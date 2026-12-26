@@ -1,4 +1,5 @@
 import type { FeatureCollection } from 'geojson';
+import { getActorHandle } from './actor';
 
 export async function fetchTimepoints(): Promise<number[]> {
     const response = await fetch('/api/features/dates');
@@ -26,3 +27,110 @@ export async function fetchChanges(at: number): Promise<FeatureCollection> {
     }
     return (await response.json()) as FeatureCollection;
 }
+
+export type FireListItem = {
+    id: string;
+    slug: string;
+    kind: string;
+    parent_fire_id: string | null;
+    status: string;
+    significance: string;
+    significance_score: number;
+    public_name: string | null;
+    official_name: string | null;
+    peak_area_km2: number;
+    span_days: number;
+    snapshot_count: number;
+    first_seen_at: string;
+    last_seen_at: string;
+    created_at: string;
+    updated_at: string;
+};
+
+export type FireName = { text: string; source: string };
+export type FireEvent = {
+    id: number | null;
+    kind: string;
+    detail: string | null;
+    actor_id: string | null;
+    at: string;
+};
+export type PressReference = {
+    id: number | null;
+    url: string;
+    title: string;
+    publisher: string | null;
+    published_at: string | null;
+    matched_term: string | null;
+    relevance: number | null;
+};
+export type FireMember = {
+    feature_id: string;
+    location: string | null;
+    created_at: string;
+    removed_at: string | null;
+};
+export type FireDetail = FireListItem & {
+    names: FireName[];
+    events: FireEvent[];
+    press: PressReference[];
+};
+
+async function getJson<T>(url: string): Promise<T> {
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`Request failed (${response.status}): ${url}`);
+    }
+    return (await response.json()) as T;
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-actor-handle': getActorHandle() },
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+        throw new Error(`Request failed (${response.status}): ${url}`);
+    }
+    return (await response.json()) as T;
+}
+
+export const fetchFires = (
+    params: { status?: string; significance?: string; kind?: string } = {},
+) => {
+    const query = new URLSearchParams();
+    if (params.status != null) query.set('status', params.status);
+    if (params.significance != null) query.set('significance', params.significance);
+    if (params.kind != null) query.set('kind', params.kind);
+    const suffix = query.toString();
+    return getJson<FireListItem[]>(`/api/fires${suffix === '' ? '' : `?${suffix}`}`);
+};
+
+export const fetchFire = (slug: string) => getJson<FireDetail>(`/api/fires/${slug}`);
+
+export const fetchFireGeojson = (slug: string) =>
+    getJson<FeatureCollection>(`/api/fires/${slug}/geojson`);
+
+export const fetchFireMembers = (slug: string) =>
+    getJson<FireMember[]>(`/api/fires/${slug}/members`);
+
+export const postFireName = (slug: string, name: string, aliases: string[]) =>
+    postJson<{ ok: boolean }>(`/api/fires/${slug}/name`, { name, aliases });
+
+export const postFireStatus = (slug: string, status: string) =>
+    postJson<{ ok: boolean }>(`/api/fires/${slug}/status`, { status });
+
+export const postFireMembers = (
+    slug: string,
+    addFeatureIds: string[],
+    removeFeatureIds: string[],
+) => postJson<{ ok: boolean }>(`/api/fires/${slug}/members`, { addFeatureIds, removeFeatureIds });
+
+export const postMerge = (fromIds: string[], intoId: string) =>
+    postJson<{ ok: boolean }>(`/api/fires/merge`, { fromIds, intoId });
+
+export const postSplit = (slug: string, featureIds: string[]) =>
+    postJson<{ ok: boolean; id: string | null }>(`/api/fires/${slug}/split`, { featureIds });
+
+export const postSeed = () => postJson<{ fires: number }>(`/api/jobs/seed`, {});

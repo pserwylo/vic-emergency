@@ -49,6 +49,22 @@ Then open http://localhost:5173.
 - `npm run client:build` — build the static frontend to `dist/client`
 - `npm run client:preview` — preview the built frontend
 - `npm run db:codegen` — regenerate `src/db.types.d.ts` from the schema
+- `npm run fires:seed` — regroup burn-area snapshots into suggested fires (safe to re-run)
+- `npm run press:ingest` — attach keyless news references to significant fires
+
+## Editorial (fires)
+
+Grouping and naming live in an unlisted editorial area, backed by the `fire*` tables. The seed
+job derives candidate fires from the snapshot history; editors confirm, name, merge, split or
+mark them insignificant. Confirmed fires survive a re-seed.
+
+- `/` — public explorer
+- `/fires/:slug` — shareable per-fire page
+- `/editorial` — review queue (unlisted, `noindex`)
+- `/editorial/fires/:slug` — name / merge / split / history workbench
+- `/stories`, `/stories/:slug`, `/events/:slug` — placeholders for the published-journalism north star
+
+See `docs/editorial-plan.md` for the design.
 
 ## Deployment
 

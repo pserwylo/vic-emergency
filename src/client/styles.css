@@ -125,3 +125,127 @@ body {
     font-size: 0.78rem;
     color: #777;
 }
+
+.fire-page {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.fire-page__header {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.fire-page__title {
+    margin: 0;
+    font-size: 1.35rem;
+}
+
+.fire-page__meta {
+    margin: 0.35rem 0 0;
+    color: #555;
+    font-size: 0.9rem;
+}
+
+.fire-page__actions {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+}
+
+.fire-page__link {
+    background: none;
+    border: none;
+    color: #1f6feb;
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
+    padding: 0;
+}
+
+.fire-page__body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+.fire-page__map {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+}
+
+.fire-page__map .map {
+    position: absolute;
+    inset: 0;
+}
+
+.fire-page__side {
+    width: 340px;
+    overflow: auto;
+    padding: 1rem;
+    border-left: 1px solid #e0e0e0;
+}
+
+.fire-page__side h2 {
+    font-size: 0.95rem;
+    margin: 1rem 0 0.35rem;
+}
+
+.fire-page__names,
+.fire-page__press {
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: 0.85rem;
+}
+
+.fire-page__slider {
+    display: block;
+}
+
+.simple-page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 2rem;
+}
+
+.simple-page__note {
+    color: #555;
+}
+
+.simple-page__list {
+    line-height: 1.8;
+}
+
+.tier {
+    display: inline-block;
+    padding: 0.05rem 0.45rem;
+    border-radius: 0.75rem;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.tier--major {
+    background: #d3432a;
+    color: #ffffff;
+}
+
+.tier--notable {
+    background: #e8a33d;
+    color: #3a2a00;
+}
+
+.tier--minor {
+    background: #d8d8d8;
+    color: #333333;
+}
+
+.tier--insignificant {
+    background: #eeeeee;
+    color: #777777;
+}

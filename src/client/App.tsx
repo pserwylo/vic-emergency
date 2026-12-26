@@ -5,10 +5,10 @@ import { Timeline } from './components/Timeline';
 import { fetchChanges, fetchFeatureCollection, fetchTimepoints } from './lib/api';
 import { MIN_SPAN, SPEEDS, clamp, resolveTimepoint } from './lib/time';
 import type { BBox } from './lib/url';
-import { parseFragment, serializeFragment } from './lib/url';
+import { parseShareState, serializeShareState } from './lib/url';
 
 export function App() {
-    const [initial] = useState(() => parseFragment(window.location.hash));
+    const [initial] = useState(() => parseShareState(window.location.search));
     const [timepoints, setTimepoints] = useState<number[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selectedTime, setSelectedTime] = useState<number | null>(null);
@@ -158,7 +158,7 @@ export function App() {
         if (timepoints == null || viewRange == null) {
             return;
         }
-        const next = serializeFragment({
+        const next = serializeShareState({
             bbox: bounds,
             from: viewRange[0],
             to: viewRange[1],
@@ -167,7 +167,7 @@ export function App() {
             playing,
             loop,
         });
-        const url = next === '' ? window.location.pathname + window.location.search : next;
+        const url = `${window.location.pathname}${next}`;
         if (url !== lastUrlRef.current) {
             lastUrlRef.current = url;
             window.history.replaceState(null, '', url);

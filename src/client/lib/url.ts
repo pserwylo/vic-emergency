@@ -18,21 +18,14 @@ const parseNumber = (value: string | null): number | null => {
     return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** Parse a location fragment into shared-view state, or null when there is nothing to restore. */
-export function parseFragment(hash: string): ShareState | null {
-    const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+/** Parse an explorer share state from a query string (with or without the leading '?'). */
+export function parseShareState(search: string): ShareState | null {
+    const raw = search.startsWith('?') ? search.slice(1) : search;
     if (raw === '') {
         return null;
     }
 
-    const params = new Map<string, string>();
-    for (const part of raw.split('&')) {
-        const eq = part.indexOf('=');
-        if (eq < 0) {
-            continue;
-        }
-        params.set(decodeURIComponent(part.slice(0, eq)), decodeURIComponent(part.slice(eq + 1)));
-    }
+    const params = new URLSearchParams(raw);
 
     let bbox: BBox | null = null;
     const bboxRaw = params.get('bbox');
@@ -45,38 +38,39 @@ export function parseFragment(hash: string): ShareState | null {
 
     return {
         bbox,
-        from: parseNumber(params.get('from') ?? null),
-        to: parseNumber(params.get('to') ?? null),
-        time: parseNumber(params.get('t') ?? null),
-        speed: parseNumber(params.get('speed') ?? null),
+        from: parseNumber(params.get('from')),
+        to: parseNumber(params.get('to')),
+        time: parseNumber(params.get('t')),
+        speed: parseNumber(params.get('speed')),
         playing: params.get('play') === '1',
         loop: params.get('loop') === '1',
     };
 }
 
-/** Serialise shared-view state into a location fragment (including the leading '#'). */
-export function serializeFragment(state: ShareState): string {
-    const parts: string[] = [];
+/** Serialise explorer state into a query string (including the leading '?'), or '' when empty. */
+export function serializeShareState(state: ShareState): string {
+    const params = new URLSearchParams();
     if (state.bbox != null) {
-        parts.push(`bbox=${state.bbox.map((n) => n.toFixed(5)).join(',')}`);
+        params.set('bbox', state.bbox.map((n) => n.toFixed(5)).join(','));
     }
     if (state.from != null) {
-        parts.push(`from=${Math.round(state.from)}`);
+        params.set('from', String(Math.round(state.from)));
     }
     if (state.to != null) {
-        parts.push(`to=${Math.round(state.to)}`);
+        params.set('to', String(Math.round(state.to)));
     }
     if (state.time != null) {
-        parts.push(`t=${Math.round(state.time)}`);
+        params.set('t', String(Math.round(state.time)));
     }
     if (state.speed != null) {
-        parts.push(`speed=${state.speed}`);
+        params.set('speed', String(state.speed));
     }
     if (state.playing) {
-        parts.push('play=1');
+        params.set('play', '1');
     }
     if (state.loop) {
-        parts.push('loop=1');
+        params.set('loop', '1');
     }
-    return parts.length > 0 ? `#${parts.join('&')}` : '';
+    const query = params.toString();
+    return query === '' ? '' : `?${query}`;
 }
