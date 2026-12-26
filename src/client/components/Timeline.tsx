@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Gauge, Pause, Play } from 'lucide-react';
+import { Gauge, Pause, Play, Repeat } from 'lucide-react';
 import { timeDay, timeHour, timeMonth, timeWeek, timeYear } from 'd3-time';
 import {
     DAY,
@@ -87,10 +87,12 @@ type TimelineProps = {
     selectedTime: number;
     viewRange: [number, number];
     playing: boolean;
+    loop: boolean;
     speedIndex: number;
     onSelectTime: (time: number) => void;
     onChangeViewRange: (range: [number, number]) => void;
     onTogglePlay: () => void;
+    onToggleLoop: () => void;
     onSpeedChange: (index: number) => void;
     onResetZoom: () => void;
 };
@@ -100,10 +102,12 @@ export function Timeline({
     selectedTime,
     viewRange,
     playing,
+    loop,
     speedIndex,
     onSelectTime,
     onChangeViewRange,
     onTogglePlay,
+    onToggleLoop,
     onSpeedChange,
     onResetZoom,
 }: TimelineProps) {
@@ -315,6 +319,16 @@ export function Timeline({
                 >
                     {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
                 </button>
+                <button
+                    type="button"
+                    className={`timeline__button timeline__button--icon${loop ? ' timeline__button--active' : ''}`}
+                    onClick={onToggleLoop}
+                    aria-pressed={loop}
+                    aria-label="Loop within the zoomed range"
+                    title="Loop within the zoomed range"
+                >
+                    <Repeat size={16} aria-hidden />
+                </button>
                 <label className="timeline__speed">
                     <Gauge size={16} aria-hidden />
                     <select
@@ -501,8 +515,8 @@ export function Timeline({
             <p className="timeline__hint">
                 Press space to play or pause. Drag the detailed axis to pan, scroll to zoom, click a
                 time point to jump to the boundaries that changed then. Drag the overview to zoom
-                into a range; double-click it to reset. {formatDate(fullStart)} –{' '}
-                {formatDate(fullEnd)}.
+                into a range; double-click it to reset, or toggle loop to repeat that range.{' '}
+                {formatDate(fullStart)} – {formatDate(fullEnd)}.
             </p>
         </div>
     );

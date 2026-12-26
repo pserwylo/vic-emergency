@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { DAY } from '../lib/time';
+import type { BBox } from '../lib/url';
 
 const INITIAL_CENTER: L.LatLngExpression = [-37.840935, 144.946457];
 const INITIAL_ZOOM = 8;
@@ -72,10 +73,14 @@ export function MapView({
     collection,
     highlights,
     selectedTime,
+    initialBounds,
+    onBoundsChange,
 }: {
     collection: FeatureCollection | null;
     highlights: FeatureCollection | null;
     selectedTime: number;
+    initialBounds: BBox | null;
+    onBoundsChange: (bbox: BBox) => void;
 }) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<L.Map | null>(null);
@@ -83,10 +88,15 @@ export function MapView({
     const highlightRef = useRef<L.GeoJSON | null>(null);
     const selectedTimeRef = useRef(selectedTime);
     const bucketCache = useRef<Map<L.Path, number>>(new Map());
+    const onBoundsChangeRef = useRef(onBoundsChange);
 
     useEffect(() => {
         selectedTimeRef.current = selectedTime;
     }, [selectedTime]);
+
+    useEffect(() => {
+        onBoundsChangeRef.current = onBoundsChange;
+    }, [onBoundsChange]);
 
     useEffect(() => {
         if (containerRef.current == null || mapRef.current != null) {
@@ -102,11 +112,32 @@ export function MapView({
         pane.style.zIndex = '650';
         mapRef.current = map;
 
+        if (initialBounds != null) {
+            map.fitBounds(
+                L.latLngBounds(
+                    [initialBounds[1], initialBounds[0]],
+                    [initialBounds[3], initialBounds[2]],
+                ),
+            );
+        }
+
+        const reportBounds = () => {
+            const bounds = map.getBounds();
+            onBoundsChangeRef.current([
+                bounds.getWest(),
+                bounds.getSouth(),
+                bounds.getEast(),
+                bounds.getNorth(),
+            ]);
+        };
+        reportBounds();
+        map.on('moveend', reportBounds);
+
         return () => {
             map.remove();
             mapRef.current = null;
         };
-    }, []);
+    }, [initialBounds]);
 
     useEffect(() => {
         const map = mapRef.current;

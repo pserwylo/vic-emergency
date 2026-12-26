@@ -73,6 +73,11 @@ body {
     line-height: 0;
 }
 
+.timeline__button--active {
+    background: #dbeafe;
+    border-color: #1f6feb;
+}
+
 .timeline__speed {
     display: flex;
     align-items: center;

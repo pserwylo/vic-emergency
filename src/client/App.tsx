@@ -3,18 +3,27 @@ import type { FeatureCollection } from 'geojson';
 import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
 import { fetchChanges, fetchFeatureCollection, fetchTimepoints } from './lib/api';
-import { SPEEDS, resolveTimepoint } from './lib/time';
+import { MIN_SPAN, SPEEDS, clamp, resolveTimepoint } from './lib/time';
+import type { BBox } from './lib/url';
+import { parseFragment, serializeFragment } from './lib/url';
 
 export function App() {
+    const [initial] = useState(() => parseFragment(window.location.hash));
     const [timepoints, setTimepoints] = useState<number[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selectedTime, setSelectedTime] = useState<number | null>(null);
     const [viewRange, setViewRange] = useState<[number, number] | null>(null);
-    const [playing, setPlaying] = useState(false);
-    const [speedIndex, setSpeedIndex] = useState(0);
+    const [playing, setPlaying] = useState(() => initial?.playing ?? false);
+    const [loop, setLoop] = useState(() => initial?.loop ?? false);
+    const [speedIndex, setSpeedIndex] = useState(() => {
+        const speed = initial?.speed;
+        return speed != null && speed >= 0 && speed < SPEEDS.length ? Math.floor(speed) : 0;
+    });
     const [collection, setCollection] = useState<FeatureCollection | null>(null);
     const [focus, setFocus] = useState<{ timepoint: number; requestId: number } | null>(null);
     const [highlights, setHighlights] = useState<FeatureCollection | null>(null);
+    const [bounds, setBounds] = useState<BBox | null>(() => initial?.bbox ?? null);
+    const lastUrlRef = useRef<string | null>(null);
 
     const selectedTimeRef = useRef<number | null>(selectedTime);
     useEffect(() => {
@@ -27,14 +36,25 @@ export function App() {
                 if (points.length === 0) {
                     throw new Error('No time points available');
                 }
+                const first = points[0];
+                const last = points[points.length - 1];
+                const from = initial?.from != null ? clamp(initial.from, first, last) : first;
+                const to = initial?.to != null ? clamp(initial.to, first, last) : last;
+
                 setTimepoints(points);
-                setSelectedTime(points[points.length - 1]);
-                setViewRange([points[0], points[points.length - 1]]);
+                setViewRange([Math.min(from, to), Math.max(from, to)]);
+                const start =
+                    initial?.time != null
+                        ? clamp(initial.time, first, last)
+                        : initial?.playing
+                          ? from
+                          : last;
+                setSelectedTime(start);
             })
             .catch((e: unknown) => {
                 setError(e instanceof Error ? e.message : String(e));
             });
-    }, []);
+    }, [initial]);
 
     const activeTimepoint = useMemo(
         () =>
@@ -91,10 +111,12 @@ export function App() {
     }, [activeTimepoint, focus]);
 
     useEffect(() => {
-        if (!playing || timepoints == null) {
+        if (!playing || timepoints == null || viewRange == null) {
             return;
         }
         const last = timepoints[timepoints.length - 1];
+        const [loopStart, loopEnd] = viewRange;
+        const loopSpan = Math.max(loopEnd - loopStart, MIN_SPAN);
         const msPerSecond = SPEEDS[speedIndex].msPerSecond;
         let frame = 0;
         let previous = performance.now();
@@ -108,6 +130,15 @@ export function App() {
                 return;
             }
             const next = current + msPerSecond * (dt / 1000);
+            if (loop) {
+                const advanced = current < loopStart || current >= loopEnd ? loopStart : next;
+                const value =
+                    advanced >= loopEnd ? loopStart + ((advanced - loopEnd) % loopSpan) : advanced;
+                selectedTimeRef.current = value;
+                setSelectedTime(value);
+                frame = requestAnimationFrame(step);
+                return;
+            }
             if (next >= last) {
                 selectedTimeRef.current = last;
                 setSelectedTime(last);
@@ -121,7 +152,27 @@ export function App() {
 
         frame = requestAnimationFrame(step);
         return () => cancelAnimationFrame(frame);
-    }, [playing, speedIndex, timepoints]);
+    }, [playing, speedIndex, timepoints, loop, viewRange]);
+
+    useEffect(() => {
+        if (timepoints == null || viewRange == null) {
+            return;
+        }
+        const next = serializeFragment({
+            bbox: bounds,
+            from: viewRange[0],
+            to: viewRange[1],
+            time: playing ? null : selectedTime,
+            speed: speedIndex,
+            playing,
+            loop,
+        });
+        const url = next === '' ? window.location.pathname + window.location.search : next;
+        if (url !== lastUrlRef.current) {
+            lastUrlRef.current = url;
+            window.history.replaceState(null, '', url);
+        }
+    }, [timepoints, viewRange, bounds, playing, selectedTime, speedIndex, loop]);
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
@@ -170,6 +221,14 @@ export function App() {
         setViewRange([timepoints[0], timepoints[timepoints.length - 1]]);
     }, [timepoints]);
 
+    const handleToggleLoop = useCallback(() => {
+        setLoop((previous) => !previous);
+    }, []);
+
+    const handleBoundsChange = useCallback((next: BBox) => {
+        setBounds(next);
+    }, []);
+
     if (error) {
         return <div className="app-message app-message--error">Could not load data: {error}</div>;
     }
@@ -180,16 +239,24 @@ export function App() {
 
     return (
         <div className="app">
-            <MapView collection={collection} highlights={highlights} selectedTime={selectedTime} />
+            <MapView
+                collection={collection}
+                highlights={highlights}
+                selectedTime={selectedTime}
+                initialBounds={initial?.bbox ?? null}
+                onBoundsChange={handleBoundsChange}
+            />
             <Timeline
                 timepoints={timepoints}
                 selectedTime={selectedTime}
                 viewRange={viewRange}
                 playing={playing}
+                loop={loop}
                 speedIndex={speedIndex}
                 onSelectTime={handleSelectTime}
                 onChangeViewRange={handleChangeViewRange}
                 onTogglePlay={() => setPlaying((p) => !p)}
+                onToggleLoop={handleToggleLoop}
                 onSpeedChange={setSpeedIndex}
                 onResetZoom={handleResetZoom}
             />
