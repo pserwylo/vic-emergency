@@ -123,6 +123,26 @@ export function App() {
         return () => cancelAnimationFrame(frame);
     }, [playing, speedIndex, timepoints]);
 
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.code !== 'Space') {
+                return;
+            }
+            const target = event.target;
+            if (
+                target instanceof HTMLElement &&
+                (target.closest('button, input, select, textarea') != null ||
+                    target.isContentEditable)
+            ) {
+                return;
+            }
+            event.preventDefault();
+            setPlaying((previous) => !previous);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+
     const handleSelectTime = useCallback(
         (time: number) => {
             setPlaying(false);
