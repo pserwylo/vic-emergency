@@ -1,0 +1,114 @@
+:root {
+    color-scheme: light;
+    font-family:
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        sans-serif;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+#root {
+    height: 100%;
+}
+
+.app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.app-message {
+    padding: 2rem;
+    color: #444;
+}
+
+.app-message--error {
+    color: #b00020;
+}
+
+.map {
+    flex: 1;
+    min-height: 0;
+}
+
+.timeline {
+    border-top: 1px solid #d0d0d0;
+    background: #ffffff;
+    padding: 0.5rem 0.75rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.timeline__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.timeline__button {
+    padding: 0.3rem 0.9rem;
+    border: 1px solid #bcbcbc;
+    border-radius: 4px;
+    background: #f6f6f6;
+    cursor: pointer;
+    font: inherit;
+}
+
+.timeline__button:hover {
+    background: #ececec;
+}
+
+.timeline__speed {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    color: #444;
+}
+
+.timeline__speed select {
+    font: inherit;
+    padding: 0.25rem;
+}
+
+.timeline__readout {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9rem;
+    color: #333;
+}
+
+.timeline__track {
+    width: 100%;
+    user-select: none;
+}
+
+.timeline__detail,
+.timeline__overview {
+    display: block;
+    width: 100%;
+}
+
+.timeline__detail {
+    border: 1px solid #dddddd;
+    border-radius: 4px 4px 0 0;
+}
+
+.timeline__overview {
+    border: 1px solid #dddddd;
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+}
+
+.timeline__hint {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #777;
+}

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express from 'express';
 import logger from '../logger';
 import { fetchGeoJson, fetchUniqueTimePoints } from '../db';
@@ -9,7 +10,7 @@ import { AxiosError } from 'axios';
 
 const app = express();
 
-app.use(express.static(__dirname + '/../../public'));
+app.use(express.static(path.join(__dirname, '..', '..', 'dist', 'client')));
 
 const port = 3000;
 
