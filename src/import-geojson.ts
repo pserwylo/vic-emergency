@@ -1,26 +1,26 @@
-import {Feature, GeoJSON, Geometry} from "geojson";
-import logger from "./logger";
-import {EmergencyVicProperties} from "./fetch-geojson";
-import {deactivateRemovedFeatures, hashExists, insertJob, upsertFeature} from "./db";
-import {hashGeojson} from "./hash-geojson";
+import { Feature, GeoJSON, Geometry } from 'geojson';
+import logger from './logger';
+import { EmergencyVicProperties } from './fetch-geojson';
+import { deactivateRemovedFeatures, hashExists, insertJob, upsertFeature } from './db';
+import { hashGeojson } from './hash-geojson';
 
-export const maybeImportGeoJson = async (geoJson:GeoJSON) => {
+export const maybeImportGeoJson = async (geoJson: GeoJSON) => {
     const hash = hashGeojson(geoJson);
     if (!(await hashExists(hash))) {
         logger.info(`GeoJSON with hash ${hash} doesn't yet exist.`);
         await insertJob(hash);
-        await importGeoJson(geoJson)
+        await importGeoJson(geoJson);
     } else {
         logger.info(`GeoJSON with hash ${hash} already exists.`);
     }
-}
+};
 
 export const importGeoJson = async (geoJson: GeoJSON) => {
     if (geoJson.type !== 'FeatureCollection') {
-        logger.warn(`Expected FeatureCollection but found ${geoJson.type}. Skipping import.`)
+        logger.warn(`Expected FeatureCollection but found ${geoJson.type}. Skipping import.`);
     } else {
         // @ts-ignore
-        const updateDate = new Date(geoJson['properties'].lastUpdated)
+        const updateDate = new Date(geoJson['properties'].lastUpdated);
 
         // Parallel version, harder to follow the logs. Enable again when stable.
         /*const jobs = geoJson.features.map((f) => {
@@ -31,7 +31,7 @@ export const importGeoJson = async (geoJson: GeoJSON) => {
         await Promise.all(jobs);*/
 
         for (let j = 0; j < geoJson.features.length; j++) {
-            const feature = geoJson.features[j] as Feature<Geometry, EmergencyVicProperties>
+            const feature = geoJson.features[j] as Feature<Geometry, EmergencyVicProperties>;
             await upsertFeature(feature, updateDate);
         }
 
@@ -42,9 +42,12 @@ export const importGeoJson = async (geoJson: GeoJSON) => {
 
         await Promise.all(jobs);*/
 
-        const removedFeatures = await deactivateRemovedFeatures(geoJson.features as Feature<Geometry, EmergencyVicProperties>[], updateDate)
+        const removedFeatures = await deactivateRemovedFeatures(
+            geoJson.features as Feature<Geometry, EmergencyVicProperties>[],
+            updateDate,
+        );
         if (removedFeatures.length > 0) {
             logger.info(`Removed features no longer present: ["${removedFeatures.join('", "')}"]`);
         }
     }
-}
+};

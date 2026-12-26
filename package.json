@@ -1,48 +1,48 @@
 {
-  "version": "0.0.1",
-  "main": "scraper.js",
-  "dependencies": {
-    "@types/better-sqlite3": "^9.6.0",
-    "@types/geojson": "^7946.0.16",
-    "axios": "^1.23.0",
-    "better-sqlite3": "^12.11.1",
-    "cron": "^5.0.1",
-    "express": "^5.3.0",
-    "glob": "^15.0.15",
-    "kysely": "^0.29.10",
-    "winston": "^3.19.0"
-  },
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/express": "^5.0.6",
-    "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-prettier": "^5.5.7",
-    "globals": "^17.15.1",
-    "kysely-codegen": "^0.20.0",
-    "kysely-ctl": "^0.22.0",
-    "prettier": "^3.10.3",
-    "ts-node": "^10.9.2",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.77.0"
-  },
-  "scripts": {
-    "db:codegen": "kysely-codegen --url=data.sqlite --out-file=src/db.types.d.ts",
-    "db:migrate": "kysely migrate:latest",
-    "download:dump-file": "ts-node src/bin/download.ts",
-    "download:summarise-properties": "ts-node src/bin/summarise-properties.ts",
-    "download:import": "ts-node src/bin/import.ts",
-    "download:read-geojson": "ts-node src/bin/read-geojson-from-db.ts",
-    "download:show-all-timepoints": "ts-node src/bin/show-all-timepoints.ts",
-    "lint": "eslint --debug .",
-    "lint:fix": "eslint --fix ./src --ext .ts",
-    "server:start": "ts-node src/server/app.ts"
-  },
-  "engines": {
-    "node": ">=22"
-  },
-  "keywords": [
-    "scraper",
-    "morph"
-  ]
+    "version": "0.0.1",
+    "main": "scraper.js",
+    "dependencies": {
+        "@types/better-sqlite3": "^9.6.0",
+        "@types/geojson": "^7946.0.16",
+        "axios": "^1.23.0",
+        "better-sqlite3": "^12.11.1",
+        "cron": "^5.0.1",
+        "express": "^5.3.0",
+        "glob": "^15.0.15",
+        "kysely": "^0.29.10",
+        "winston": "^3.19.0"
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.1",
+        "@types/express": "^5.0.6",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-prettier": "^5.5.7",
+        "globals": "^17.15.1",
+        "kysely-codegen": "^0.20.0",
+        "kysely-ctl": "^0.22.0",
+        "prettier": "^3.10.3",
+        "ts-node": "^10.9.2",
+        "typescript": "^6.0.3",
+        "typescript-eslint": "^8.77.0"
+    },
+    "scripts": {
+        "db:codegen": "kysely-codegen --url=data.sqlite --out-file=src/db.types.d.ts",
+        "db:migrate": "kysely migrate:latest",
+        "download:dump-file": "ts-node src/bin/download.ts",
+        "download:summarise-properties": "ts-node src/bin/summarise-properties.ts",
+        "download:import": "ts-node src/bin/import.ts",
+        "download:read-geojson": "ts-node src/bin/read-geojson-from-db.ts",
+        "download:show-all-timepoints": "ts-node src/bin/show-all-timepoints.ts",
+        "lint": "eslint --debug .",
+        "lint:fix": "eslint --fix ./src --ext .ts",
+        "server:start": "ts-node src/server/app.ts"
+    },
+    "engines": {
+        "node": ">=22"
+    },
+    "keywords": [
+        "scraper",
+        "morph"
+    ]
 }

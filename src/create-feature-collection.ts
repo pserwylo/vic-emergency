@@ -1,6 +1,8 @@
-import {FeatureCollection, Geometry} from "geojson";
+import { FeatureCollection, Geometry } from 'geojson';
 
-export const createFeatureCollection = (geoJson: { id: string, location: string | null, geometry: string }[]) => {
+export const createFeatureCollection = (
+    geoJson: { id: string; location: string | null; geometry: string }[],
+) => {
     const collection: FeatureCollection = {
         type: 'FeatureCollection',
         features: geoJson.map((f) => ({
@@ -10,8 +12,8 @@ export const createFeatureCollection = (geoJson: { id: string, location: string 
                 location: f.location,
             },
             geometry: JSON.parse(f.geometry) as Geometry,
-        }))
-    }
+        })),
+    };
 
     return collection;
-}
+};

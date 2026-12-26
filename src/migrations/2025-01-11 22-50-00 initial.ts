@@ -1,11 +1,11 @@
-import { Kysely } from 'kysely'
+import { Kysely } from 'kysely';
 
 export async function up(db: Kysely<any>): Promise<void> {
     await db.schema
         .createTable('import_job')
         .addColumn('created_at', 'datetime', (col) => col.notNull())
         .addColumn('hash', 'text', (col) => col.notNull().unique())
-        .execute()
+        .execute();
 
     await db.schema
         .createTable('feature')
@@ -14,7 +14,7 @@ export async function up(db: Kysely<any>): Promise<void> {
         .addColumn('created_at', 'datetime', (col) => col.notNull())
         .addColumn('updated_at', 'datetime', (col) => col.notNull())
         .addColumn('removed_at', 'datetime')
-        .execute()
+        .execute();
 
     await db.schema
         .createTable('geometry')
@@ -24,10 +24,10 @@ export async function up(db: Kysely<any>): Promise<void> {
         .addColumn('created_at', 'datetime', (col) => col.notNull())
         .addColumn('removed_at', 'datetime')
         .addForeignKeyConstraint('feature_fk', ['feature_id'], 'feature', ['id'])
-        .execute()
+        .execute();
 }
 
 export async function down(db: Kysely<any>): Promise<void> {
-    await db.schema.dropTable('geometry').execute()
-    await db.schema.dropTable('feature').execute()
+    await db.schema.dropTable('geometry').execute();
+    await db.schema.dropTable('feature').execute();
 }

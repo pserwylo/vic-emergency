@@ -1,15 +1,15 @@
-import { DB } from './db.types' // this is the Database interface we defined earlier
-import SQLite from 'better-sqlite3'
-import {Kysely, SqliteDialect} from 'kysely'
+import { DB } from './db.types'; // this is the Database interface we defined earlier
+import SQLite from 'better-sqlite3';
+import { Kysely, SqliteDialect } from 'kysely';
 import path from 'node:path';
-import {Feature, Geometry} from "geojson";
-import {EmergencyVicProperties} from "./fetch-geojson";
-import {hashGeometry} from "./hash-geojson";
-import logger from "./logger";
+import { Feature, Geometry } from 'geojson';
+import { EmergencyVicProperties } from './fetch-geojson';
+import { hashGeometry } from './hash-geojson';
+import logger from './logger';
 
 const dialect = new SqliteDialect({
     database: new SQLite(path.join(__dirname, '..', 'data.sqlite')),
-})
+});
 
 // Database interface is passed to Kysely's constructor, and from now on, Kysely
 // knows your database structure.
@@ -17,39 +17,47 @@ const dialect = new SqliteDialect({
 // to communicate with your database.
 export const db = new Kysely<DB>({
     dialect,
-})
+});
 
 export const insertJob = async (hash: string) => {
-    await db.insertInto('import_job').values({
-        hash,
-        created_at: new Date().toISOString(),
-    }).execute();
-}
+    await db
+        .insertInto('import_job')
+        .values({
+            hash,
+            created_at: new Date().toISOString(),
+        })
+        .execute();
+};
 
 export const hashExists = async (hash: string) => {
-    const result = await db.selectFrom('import_job').selectAll().where('hash', '=', hash).executeTakeFirst();
+    const result = await db
+        .selectFrom('import_job')
+        .selectAll()
+        .where('hash', '=', hash)
+        .executeTakeFirst();
     return result !== undefined;
-}
+};
 
-export const fetchUniqueTimePoints = async ()=> {
-    const createdAtQuery = db.selectFrom('geometry')
+export const fetchUniqueTimePoints = async () => {
+    const createdAtQuery = db
+        .selectFrom('geometry')
         .select(['created_at as time_point'])
         .where('created_at', 'is not', null);
 
-    const removedAtQuery = db.selectFrom('geometry')
+    const removedAtQuery = db
+        .selectFrom('geometry')
         .select(['removed_at as time_point'])
         .where('removed_at', 'is not', null);
 
     // @ts-ignore It thinks removed_at is string|null, but there is a "WHERE is not null"
-    const dates = await createdAtQuery.union(removedAtQuery)
-        .distinct()
-        .execute();
+    const dates = await createdAtQuery.union(removedAtQuery).distinct().execute();
 
     return dates.map((d) => new Date(d.time_point));
-}
+};
 
 export const fetchGeoJson = async (date: Date) => {
-    const query = db.selectFrom('feature')
+    const query = db
+        .selectFrom('feature')
         .innerJoin('geometry', 'feature.id', 'geometry.feature_id')
         .where((eb) =>
             eb.and([
@@ -58,7 +66,7 @@ export const fetchGeoJson = async (date: Date) => {
                     eb('feature.removed_at', 'is', null),
                     eb('feature.removed_at', '>', date.toISOString()),
                 ]),
-            ])
+            ]),
         )
         .where((eb) =>
             eb.and([
@@ -67,26 +75,35 @@ export const fetchGeoJson = async (date: Date) => {
                     eb('geometry.removed_at', 'is', null),
                     eb('geometry.removed_at', '>', date.toISOString()),
                 ]),
-            ])
+            ]),
         )
         .select(['feature.id', 'feature.location', 'geometry.geometry']);
 
     return await query.execute();
-}
+};
 
-export const deactivateRemovedFeatures = async (activeFeatures: Feature<Geometry, EmergencyVicProperties>[], updateDate: Date) => {
-    const deactivatedFeatures = await db.updateTable('feature')
+export const deactivateRemovedFeatures = async (
+    activeFeatures: Feature<Geometry, EmergencyVicProperties>[],
+    updateDate: Date,
+) => {
+    const deactivatedFeatures = await db
+        .updateTable('feature')
         .set({
             removed_at: updateDate.toISOString(),
         })
-        .where('id', 'not in', activeFeatures.map(f => f.properties.id))
+        .where(
+            'id',
+            'not in',
+            activeFeatures.map((f) => f.properties.id),
+        )
         .where('removed_at', 'is', null)
         .returning('id')
         .execute();
 
-    const deactivatedFeatureIds = deactivatedFeatures.map(f => f.id);
+    const deactivatedFeatureIds = deactivatedFeatures.map((f) => f.id);
 
-    await db.updateTable('geometry')
+    await db
+        .updateTable('geometry')
         .set({
             removed_at: updateDate.toISOString(),
         })
@@ -95,9 +112,12 @@ export const deactivateRemovedFeatures = async (activeFeatures: Feature<Geometry
         .execute();
 
     return deactivatedFeatureIds;
-}
+};
 
-export const upsertFeature = async (featureGeoJson: Feature<Geometry, EmergencyVicProperties>, updateDate: Date) => {
+export const upsertFeature = async (
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+    updateDate: Date,
+) => {
     const id = featureGeoJson.properties.id;
 
     const feature = await findFeature(id);
@@ -109,17 +129,27 @@ export const upsertFeature = async (featureGeoJson: Feature<Geometry, EmergencyV
     } else {
         await updateExistingFeature(feature, featureGeoJson, updateDate);
     }
-}
+};
 
-const updateExistingFeature = async (existingFeature: FeatureDTO, featureGeoJson: Feature<Geometry, EmergencyVicProperties>, updateDate: Date) => {
+const updateExistingFeature = async (
+    existingFeature: FeatureDTO,
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+    updateDate: Date,
+) => {
     const id = featureGeoJson.properties.id;
     logger.debug(`Updating existing feature ${id}.`);
 
     if (existingFeature.location !== featureGeoJson.properties.location) {
-        logger.info(`Updating location for feature ${id} to "${featureGeoJson.properties.location}"`);
-        await db.updateTable('feature').set({
-            location: featureGeoJson.properties.location,
-        }).where('id', '=', id).execute();
+        logger.info(
+            `Updating location for feature ${id} to "${featureGeoJson.properties.location}"`,
+        );
+        await db
+            .updateTable('feature')
+            .set({
+                location: featureGeoJson.properties.location,
+            })
+            .where('id', '=', id)
+            .execute();
     }
 
     const geometryHash = hashGeometry(featureGeoJson.geometry);
@@ -128,27 +158,35 @@ const updateExistingFeature = async (existingFeature: FeatureDTO, featureGeoJson
     if (matchingGeometry != null) {
         logger.debug(`No need to update geometry, already exists with hash ${geometryHash}`);
     } else {
-        logger.info(`Geometry for feature ${id} has been updated. This makes previous geometry no longer needed. Deactivating old geometry.`);
+        logger.info(
+            `Geometry for feature ${id} has been updated. This makes previous geometry no longer needed. Deactivating old geometry.`,
+        );
         await deactivateGeometryForFeature(id, updateDate);
 
-        logger.info(`Inserting new geometry for feature ${id} (after deactivating old geometry).`)
+        logger.info(`Inserting new geometry for feature ${id} (after deactivating old geometry).`);
         await insertGeometry(id, updateDate, featureGeoJson.geometry);
     }
-}
+};
 
-const insertNewFeature = async (featureGeoJson: Feature<Geometry, EmergencyVicProperties>, updatedDate: Date) => {
+const insertNewFeature = async (
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+    updatedDate: Date,
+) => {
     const id = featureGeoJson.properties.id;
-    logger.info(`Inserting new feature ${id}`)
-    await db.insertInto('feature').values({
-        id,
-        location: featureGeoJson.properties.location,
-        created_at: updatedDate.toISOString(),
-        updated_at: updatedDate.toISOString(),
-    }).execute();
+    logger.info(`Inserting new feature ${id}`);
+    await db
+        .insertInto('feature')
+        .values({
+            id,
+            location: featureGeoJson.properties.location,
+            created_at: updatedDate.toISOString(),
+            updated_at: updatedDate.toISOString(),
+        })
+        .execute();
 
-    logger.debug(`Inserting geometry for new feature ${id}`)
+    logger.debug(`Inserting geometry for new feature ${id}`);
     await insertGeometry(id, updatedDate, featureGeoJson.geometry);
-}
+};
 
 const deactivateGeometryForFeature = async (id: string, updateDate: Date) => {
     logger.debug('Finding previous (active) geometry to mark it as inactive.');
@@ -157,24 +195,29 @@ const deactivateGeometryForFeature = async (id: string, updateDate: Date) => {
     const activeGeometryToDeactivate = await findActiveGeometryByFeature(id);
 
     if (activeGeometryToDeactivate.length === 0) {
-        logger.warn(`Deactivating feature ${id} but no active geometry found.`)
+        logger.warn(`Deactivating feature ${id} but no active geometry found.`);
     } else {
         const activeGeometryHashes = activeGeometryToDeactivate.map((g) => g.hash);
 
-        logger.debug(`Deactivating geometry for feature ${id}: ["${activeGeometryHashes.join('", "')}"]`);
+        logger.debug(
+            `Deactivating geometry for feature ${id}: ["${activeGeometryHashes.join('", "')}"]`,
+        );
         await updateGeometryDeactivate(activeGeometryHashes, updateDate);
     }
-}
+};
 
-const insertGeometry = async(featureId: string, created: Date, geometry: Geometry) => {
-    const hash = hashGeometry(geometry)
-    await db.insertInto('geometry').values({
-        feature_id: featureId,
-        hash,
-        created_at: created.toISOString(),
-        geometry: JSON.stringify(geometry),
-    }).execute();
-}
+const insertGeometry = async (featureId: string, created: Date, geometry: Geometry) => {
+    const hash = hashGeometry(geometry);
+    await db
+        .insertInto('geometry')
+        .values({
+            feature_id: featureId,
+            hash,
+            created_at: created.toISOString(),
+            geometry: JSON.stringify(geometry),
+        })
+        .execute();
+};
 
 type FeatureDTO = {
     id: string;
@@ -182,34 +225,34 @@ type FeatureDTO = {
     created_at: string;
     updated_at: string;
     removed_at: string | null;
-}
+};
 
 const findFeature = async (id: string): Promise<FeatureDTO | undefined> => {
-    return await db.selectFrom('feature')
-        .selectAll()
-        .where('id', '=', id)
-        .executeTakeFirst();
-}
+    return await db.selectFrom('feature').selectAll().where('id', '=', id).executeTakeFirst();
+};
 
 const findActiveGeometryByFeature = async (id: string) => {
-    return await db.selectFrom('geometry')
+    return await db
+        .selectFrom('geometry')
         .selectAll()
         .where('feature_id', '=', id)
         .where('removed_at', 'is', null)
         .execute();
-}
+};
 
 const findGeometryByFeatureAndHash = async (id: string, geometryHash: string) => {
-    return await db.selectFrom('geometry')
+    return await db
+        .selectFrom('geometry')
         .selectAll()
         .where('feature_id', '=', id)
         .where('hash', '=', geometryHash)
         .executeTakeFirst();
-}
+};
 
 const updateGeometryDeactivate = async (hashes: string[], updateDate: Date) => {
-    await db.updateTable('geometry')
-        .set({removed_at: updateDate.toISOString()})
+    await db
+        .updateTable('geometry')
+        .set({ removed_at: updateDate.toISOString() })
         .where('hash', 'in', hashes)
         .execute();
-}
+};

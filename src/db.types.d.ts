@@ -4,28 +4,28 @@
  */
 
 export interface Feature {
-  created_at: string;
-  id: string;
-  location: string | null;
-  removed_at: string | null;
-  updated_at: string;
+    created_at: string;
+    id: string;
+    location: string | null;
+    removed_at: string | null;
+    updated_at: string;
 }
 
 export interface Geometry {
-  created_at: string;
-  feature_id: string;
-  geometry: string;
-  hash: string;
-  removed_at: string | null;
+    created_at: string;
+    feature_id: string;
+    geometry: string;
+    hash: string;
+    removed_at: string | null;
 }
 
 export interface ImportJob {
-  created_at: string;
-  hash: string;
+    created_at: string;
+    hash: string;
 }
 
 export interface DB {
-  feature: Feature;
-  geometry: Geometry;
-  import_job: ImportJob;
+    feature: Feature;
+    geometry: Geometry;
+    import_job: ImportJob;
 }
