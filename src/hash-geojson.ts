@@ -20,6 +20,10 @@ export const hashGeometry = (geometry: Geometry) => {
     return hashJson(geometry);
 };
 
+export const hashIncidentState = (state: unknown) => {
+    return hashJson(state);
+};
+
 const hashJson = (json: unknown) => {
     return createHash('sha256').update(JSON.stringify(json)).digest('hex');
 };

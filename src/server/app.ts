@@ -5,7 +5,9 @@ import { fetchChangedGeoJson, fetchGeoJson, fetchUniqueTimePoints } from '../db'
 import { createChangeCollection, createFeatureCollection } from '../create-feature-collection';
 import { CronJob } from 'cron';
 import { fetchGeojson } from '../fetch-geojson';
+import { fetchIncidents } from '../fetch-incidents';
 import { maybeImportGeoJson } from '../import-geojson';
+import { importIncidents } from '../import-incidents';
 import { AxiosError } from 'axios';
 
 const app = express();
@@ -46,6 +48,16 @@ CronJob.from({
                 logger.error(`Error fetching geojson: ${e.message}`);
             } else {
                 logger.error(`Error fetching geojson`);
+            }
+        }
+        try {
+            const incidents = await fetchIncidents();
+            await importIncidents(incidents);
+        } catch (e) {
+            if (e instanceof AxiosError) {
+                logger.error(`Error fetching incidents: ${e.message}`);
+            } else {
+                logger.error(`Error fetching incidents`);
             }
         }
         logger.info(`Will check again in ${cronMins} minutes.`);

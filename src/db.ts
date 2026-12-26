@@ -4,7 +4,8 @@ import { Kysely, SqliteDialect } from 'kysely';
 import path from 'node:path';
 import { Feature, Geometry } from 'geojson';
 import { EmergencyVicProperties } from './fetch-geojson';
-import { hashGeometry } from './hash-geojson';
+import { Incident } from './fetch-incidents';
+import { hashGeometry, hashIncidentState } from './hash-geojson';
 import logger from './logger';
 
 const dialect = new SqliteDialect({
@@ -274,5 +275,179 @@ const updateGeometryDeactivate = async (hashes: string[], updateDate: Date) => {
         .updateTable('geometry')
         .set({ removed_at: updateDate.toISOString() })
         .where('hash', 'in', hashes)
+        .execute();
+};
+
+/**
+ * The incident feed reports times as local (Australia/Melbourne) wall-clock strings, but anchors
+ * the last update to an epoch. Differences between two wall-clock strings are unaffected by the
+ * timezone offset, so an epoch for the origin can be reconstructed without a timezone library.
+ */
+const wallClockToUtcMillis = (localDateTime: string) => {
+    const [datePart, timePart] = localDateTime.split(' ');
+    const [day, month, year] = datePart.split('/').map(Number);
+    const [hours, minutes, seconds] = timePart.split(':').map(Number);
+    return Date.UTC(year, month - 1, day, hours, minutes, seconds ?? 0);
+};
+
+const incidentOriginDate = (incident: Incident): Date => {
+    const elapsed =
+        wallClockToUtcMillis(incident.lastUpdateDateTime) -
+        wallClockToUtcMillis(incident.originDateTime);
+    return new Date(incident.lastUpdatedDt - elapsed);
+};
+
+const incidentVersionState = (incident: Incident) => ({
+    name: incident.name,
+    location: incident.incidentLocation,
+    incident_type: incident.incidentType,
+    category1: incident.category1,
+    category2: incident.category2,
+    status: incident.incidentStatus,
+    size: incident.incidentSize,
+    resource_count: incident.resourceCount,
+});
+
+export const upsertIncident = async (incident: Incident, updateDate: Date) => {
+    const incidentNo = incident.incidentNo;
+    const existing = await findIncident(incidentNo);
+    const iso = updateDate.toISOString();
+
+    if (existing === undefined) {
+        await insertNewIncident(incident, updateDate);
+    } else if (existing.removed_at != null) {
+        logger.warn(`Incident ${incidentNo} already in DB, but had been removed. Reactivating.`);
+        await db
+            .updateTable('incident')
+            .set({ removed_at: null, updated_at: iso })
+            .where('incident_no', '=', incidentNo)
+            .execute();
+        await maybeInsertIncidentVersion(incident, updateDate);
+    } else {
+        await db
+            .updateTable('incident')
+            .set({ updated_at: iso })
+            .where('incident_no', '=', incidentNo)
+            .execute();
+        await maybeInsertIncidentVersion(incident, updateDate);
+    }
+};
+
+export const deactivateMissingIncidents = async (activeIncidents: Incident[], updateDate: Date) => {
+    const activeNos = activeIncidents.map((i) => i.incidentNo);
+    const iso = updateDate.toISOString();
+
+    const deactivated = await db
+        .updateTable('incident')
+        .set({ removed_at: iso })
+        .where('incident_no', 'not in', activeNos)
+        .where('removed_at', 'is', null)
+        .returning('incident_no')
+        .execute();
+
+    const deactivatedNos = deactivated.map((i) => i.incident_no);
+
+    if (deactivatedNos.length > 0) {
+        await db
+            .updateTable('incident_version')
+            .set({ removed_at: iso })
+            .where('incident_no', 'in', deactivatedNos)
+            .where('removed_at', 'is', null)
+            .execute();
+    }
+
+    return deactivatedNos;
+};
+
+type IncidentDTO = {
+    incident_no: number;
+    origin_at: string;
+    latitude: number;
+    longitude: number;
+    district: string | null;
+    municipality: string | null;
+    territory: string | null;
+    agency: string | null;
+    created_at: string;
+    updated_at: string;
+    removed_at: string | null;
+};
+
+const findIncident = async (incidentNo: number): Promise<IncidentDTO | undefined> => {
+    return await db
+        .selectFrom('incident')
+        .selectAll()
+        .where('incident_no', '=', incidentNo)
+        .executeTakeFirst();
+};
+
+const insertNewIncident = async (incident: Incident, updateDate: Date) => {
+    const iso = updateDate.toISOString();
+    logger.info(`Inserting new incident ${incident.incidentNo}`);
+    await db
+        .insertInto('incident')
+        .values({
+            incident_no: incident.incidentNo,
+            origin_at: incidentOriginDate(incident).toISOString(),
+            latitude: incident.latitude,
+            longitude: incident.longitude,
+            district: incident.fireDistrict,
+            municipality: incident.municipality,
+            territory: incident.territory,
+            agency: incident.agency,
+            created_at: iso,
+            updated_at: iso,
+        })
+        .execute();
+
+    await insertIncidentVersion(incident.incidentNo, updateDate, incident);
+};
+
+const maybeInsertIncidentVersion = async (incident: Incident, updateDate: Date) => {
+    const incidentNo = incident.incidentNo;
+    const hash = hashIncidentState(incidentVersionState(incident));
+
+    const matching = await db
+        .selectFrom('incident_version')
+        .selectAll()
+        .where('incident_no', '=', incidentNo)
+        .where('hash', '=', hash)
+        .executeTakeFirst();
+
+    if (matching != null) {
+        logger.debug(`No need to update incident ${incidentNo}, already exists with hash ${hash}`);
+        return;
+    }
+
+    logger.info(
+        `Incident ${incidentNo} state changed. Deactivating old version and inserting new one.`,
+    );
+    await db
+        .updateTable('incident_version')
+        .set({ removed_at: updateDate.toISOString() })
+        .where('incident_no', '=', incidentNo)
+        .where('removed_at', 'is', null)
+        .execute();
+
+    await insertIncidentVersion(incidentNo, updateDate, incident);
+};
+
+const insertIncidentVersion = async (incidentNo: number, created: Date, incident: Incident) => {
+    const state = incidentVersionState(incident);
+    await db
+        .insertInto('incident_version')
+        .values({
+            incident_no: incidentNo,
+            hash: hashIncidentState(state),
+            name: state.name,
+            location: state.location,
+            incident_type: state.incident_type,
+            category1: state.category1,
+            category2: state.category2,
+            status: state.status,
+            size: state.size,
+            resource_count: state.resource_count,
+            created_at: created.toISOString(),
+        })
         .execute();
 };

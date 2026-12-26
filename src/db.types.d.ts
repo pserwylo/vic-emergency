@@ -3,6 +3,13 @@
  * Please do not edit it manually.
  */
 
+import type { ColumnType } from 'kysely';
+
+export type Generated<T> =
+    T extends ColumnType<infer S, infer I, infer U>
+        ? ColumnType<S, I | undefined, U>
+        : ColumnType<T, T | undefined, T>;
+
 export interface Feature {
     created_at: string;
     id: string;
@@ -24,8 +31,39 @@ export interface ImportJob {
     hash: string;
 }
 
+export interface Incident {
+    agency: string | null;
+    created_at: string;
+    district: string | null;
+    incident_no: Generated<number>;
+    latitude: number;
+    longitude: number;
+    municipality: string | null;
+    origin_at: string;
+    removed_at: string | null;
+    territory: string | null;
+    updated_at: string;
+}
+
+export interface IncidentVersion {
+    category1: string | null;
+    category2: string | null;
+    created_at: string;
+    hash: string;
+    incident_no: number;
+    incident_type: string | null;
+    location: string | null;
+    name: string | null;
+    removed_at: string | null;
+    resource_count: number | null;
+    size: string | null;
+    status: string | null;
+}
+
 export interface DB {
     feature: Feature;
     geometry: Geometry;
     import_job: ImportJob;
+    incident: Incident;
+    incident_version: IncidentVersion;
 }
