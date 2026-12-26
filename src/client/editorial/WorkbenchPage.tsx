@@ -196,11 +196,15 @@ export function WorkbenchPage() {
                         />
                         <Chip size="small" variant="outlined" label={fire.status} />
                     </Stack>
-                    <Typography variant="caption" color="text.secondary">
-                        <LinkMui component={Link} to={`/fires/${fire.slug}`}>
-                            public page
-                        </LinkMui>
-                    </Typography>
+                    <Button
+                        component={Link}
+                        to={`/fires/${fire.slug}`}
+                        size="small"
+                        variant="outlined"
+                        sx={{ mt: 1 }}
+                    >
+                        View
+                    </Button>
                 </Box>
 
                 <Divider />

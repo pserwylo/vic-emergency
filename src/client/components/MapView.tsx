@@ -75,12 +75,14 @@ export function MapView({
     selectedTime,
     initialBounds,
     onBoundsChange,
+    featureStyle,
 }: {
     collection: FeatureCollection | null;
     highlights: FeatureCollection | null;
     selectedTime: number;
     initialBounds: BBox | null;
     onBoundsChange: (bbox: BBox) => void;
+    featureStyle?: L.PathOptions;
 }) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<L.Map | null>(null);
@@ -151,15 +153,20 @@ export function MapView({
         bucketCache.current.clear();
         if (collection != null) {
             layerRef.current = L.geoJSON(collection, {
-                style: (feature) =>
-                    recentStyles[
-                        recentBucket(feature?.properties?.changedAt, selectedTimeRef.current)
-                    ],
+                style:
+                    featureStyle ??
+                    ((feature) =>
+                        recentStyles[
+                            recentBucket(feature?.properties?.changedAt, selectedTimeRef.current)
+                        ]),
             }).addTo(map);
         }
-    }, [collection]);
+    }, [collection, featureStyle]);
 
     useEffect(() => {
+        if (featureStyle != null) {
+            return;
+        }
         const layer = layerRef.current;
         if (layer == null) {
             return;
@@ -176,7 +183,7 @@ export function MapView({
             bucketCache.current.set(path, bucket);
             path.setStyle(recentStyles[bucket]);
         });
-    }, [selectedTime, collection]);
+    }, [selectedTime, collection, featureStyle]);
 
     useEffect(() => {
         const map = mapRef.current;

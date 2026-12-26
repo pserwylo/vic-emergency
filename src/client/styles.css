@@ -207,6 +207,44 @@ body {
     display: block;
 }
 
+.fire-page__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.fire-page__control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.3rem;
+    line-height: 0;
+    border: 1px solid #bcbcbc;
+    border-radius: 4px;
+    background: #f6f6f6;
+    cursor: pointer;
+}
+
+.fire-page__control:hover {
+    background: #ececec;
+}
+
+.fire-page__control--active {
+    background: #dbeafe;
+    border-color: #1f6feb;
+}
+
+.fire-page__readout {
+    font-size: 0.85rem;
+    color: #333;
+}
+
+.fire-page__range {
+    width: 100%;
+    margin-bottom: 0.75rem;
+}
+
 .simple-page {
     max-width: 720px;
     margin: 0 auto;

@@ -1,13 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { FeatureCollection } from 'geojson';
+import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import { Pause, Play, Repeat } from 'lucide-react';
 import { MapView } from '../components/MapView';
 import { fetchFire, fetchFireGeojson, fetchFireMembers } from '../lib/api';
 import type { FireDetail, FireMember } from '../lib/api';
 import type { BBox } from '../lib/url';
+import { parseShareState, serializeShareState } from '../lib/url';
 import { formatDate } from '../lib/time';
 
 const noop = () => undefined;
+
+/** Red edge marks the active fire edge; translucent black is the burnt (blacked-out) area. */
+const BURN_STYLE = {
+    color: '#e02020',
+    weight: 2,
+    fillColor: '#000000',
+    fillOpacity: 0.3,
+};
+
+const STEP_MS = 600;
+
+type FireProperties = { featureId?: string; changedAt?: string };
 
 const computeBounds = (collection: FeatureCollection): BBox | null => {
     let minLng = Infinity;
@@ -41,11 +55,14 @@ const computeBounds = (collection: FeatureCollection): BBox | null => {
 
 export function FirePage() {
     const { slug = '' } = useParams();
+    const [initial] = useState(() => parseShareState(window.location.search));
     const [fire, setFire] = useState<FireDetail | null>(null);
     const [collection, setCollection] = useState<FeatureCollection | null>(null);
     const [members, setMembers] = useState<FireMember[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [index, setIndex] = useState(0);
+    const [playing, setPlaying] = useState(() => initial?.playing ?? false);
+    const [loop, setLoop] = useState(() => initial?.loop ?? false);
 
     useEffect(() => {
         Promise.all([fetchFire(slug), fetchFireGeojson(slug), fetchFireMembers(slug)])
@@ -53,10 +70,10 @@ export function FirePage() {
                 setFire(detail);
                 setCollection(geojson);
                 setMembers(memberRows);
-                setIndex(Math.max(0, memberRows.length - 1));
+                setIndex((initial?.playing ?? false) ? 0 : Math.max(0, memberRows.length - 1));
             })
             .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-    }, [slug]);
+    }, [slug, initial]);
 
     const times = useMemo(
         () => members.map((m) => Date.parse(m.created_at)).sort((a, b) => a - b),
@@ -69,17 +86,72 @@ export function FirePage() {
         [collection],
     );
 
-    const filtered = useMemo<FeatureCollection | null>(() => {
+    // One snippet at a time: the current snapshot only, no layering.
+    const currentFeature = useMemo<Feature<Geometry, FireProperties> | null>(() => {
         if (collection == null) {
             return null;
         }
-        const features = collection.features.filter((feature) => {
-            const changedAt = (feature.properties as { changedAt?: string } | null)?.changedAt;
-            const time = changedAt == null ? NaN : Date.parse(changedAt);
-            return Number.isNaN(time) || time <= selectedTime;
+        const member = members[index];
+        if (member == null) {
+            return null;
+        }
+        const feature = collection.features.find(
+            (candidate) =>
+                (candidate.properties as FireProperties | null)?.featureId === member.feature_id,
+        );
+        return (feature as Feature<Geometry, FireProperties> | undefined) ?? null;
+    }, [collection, members, index]);
+
+    const singleCollection = useMemo<FeatureCollection>(
+        () => ({
+            type: 'FeatureCollection',
+            features: currentFeature == null ? [] : [currentFeature],
+        }),
+        [currentFeature],
+    );
+
+    // Advance one snapshot per tick; stop at the end unless looping.
+    useEffect(() => {
+        if (!playing || times.length <= 1) {
+            return;
+        }
+        const id = window.setInterval(() => {
+            setIndex((previous) => {
+                const next = previous + 1;
+                if (next < times.length) {
+                    return next;
+                }
+                return loop ? 0 : previous;
+            });
+        }, STEP_MS);
+        return () => window.clearInterval(id);
+    }, [playing, loop, times.length]);
+
+    useEffect(() => {
+        if (playing && !loop && times.length > 1 && index >= times.length - 1) {
+            setPlaying(false);
+        }
+    }, [playing, loop, index, times.length]);
+
+    useEffect(() => {
+        const next = serializeShareState({
+            bbox: null,
+            from: null,
+            to: null,
+            time: null,
+            speed: null,
+            playing,
+            loop,
         });
-        return { type: 'FeatureCollection', features };
-    }, [collection, selectedTime]);
+        window.history.replaceState(null, '', `${window.location.pathname}${next}`);
+    }, [playing, loop]);
+
+    const togglePlay = () => {
+        if (!playing && !loop && index >= times.length - 1) {
+            setIndex(0);
+        }
+        setPlaying((previous) => !previous);
+    };
 
     if (error != null) {
         return (
@@ -105,7 +177,7 @@ export function FirePage() {
                             {fire.significance}
                         </span>
                         {` ${Math.round(fire.peak_area_km2).toLocaleString()} km² · `}
-                        {`${Math.round(fire.span_days)} days · ${fire.snapshot_count} snapshots`}
+                        {`${Math.round(fire.span_days)} days`}
                         {fire.official_name != null ? ` · official: ${fire.official_name}` : ''}
                     </p>
                 </div>
@@ -125,28 +197,58 @@ export function FirePage() {
 
             <div className="fire-page__body">
                 <div className="fire-page__map">
-                    {filtered != null && (
-                        <MapView
-                            collection={filtered}
-                            highlights={null}
-                            selectedTime={selectedTime}
-                            initialBounds={bounds}
-                            onBoundsChange={noop}
-                        />
-                    )}
+                    <MapView
+                        collection={singleCollection}
+                        highlights={null}
+                        selectedTime={selectedTime}
+                        initialBounds={bounds}
+                        onBoundsChange={noop}
+                        featureStyle={BURN_STYLE}
+                    />
                 </div>
 
                 <aside className="fire-page__side">
-                    <label className="fire-page__slider">
-                        <span>{formatDate(selectedTime)}</span>
-                        <input
-                            type="range"
-                            min={0}
-                            max={Math.max(0, times.length - 1)}
-                            value={index}
-                            onChange={(event) => setIndex(Number(event.target.value))}
-                        />
-                    </label>
+                    <div className="fire-page__controls">
+                        <button
+                            type="button"
+                            className="fire-page__control"
+                            onClick={togglePlay}
+                            aria-label={playing ? 'Pause' : 'Play'}
+                            title={playing ? 'Pause' : 'Play'}
+                        >
+                            {playing ? (
+                                <Pause size={16} aria-hidden />
+                            ) : (
+                                <Play size={16} aria-hidden />
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            className={`fire-page__control${loop ? ' fire-page__control--active' : ''}`}
+                            onClick={() => setLoop((previous) => !previous)}
+                            aria-pressed={loop}
+                            aria-label="Loop"
+                            title="Loop"
+                        >
+                            <Repeat size={16} aria-hidden />
+                        </button>
+                        <span className="fire-page__readout">
+                            {formatDate(selectedTime)}
+                            {times.length > 1 ? ` · ${index + 1}/${times.length}` : ''}
+                        </span>
+                    </div>
+
+                    <input
+                        type="range"
+                        className="fire-page__range"
+                        min={0}
+                        max={Math.max(0, times.length - 1)}
+                        value={index}
+                        onChange={(event) => {
+                            setPlaying(false);
+                            setIndex(Number(event.target.value));
+                        }}
+                    />
 
                     {fire.names.length > 0 && (
                         <section>
