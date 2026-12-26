@@ -1,11 +1,59 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import type { FeatureCollection, Feature, Geometry } from 'geojson';
+import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import { DAY } from '../lib/time';
 
 const INITIAL_CENTER: L.LatLngExpression = [-37.840935, 144.946457];
 const INITIAL_ZOOM = 8;
 const CHANGES_PANE = 'changes';
+
+/** How long (in fire-history time) a changed boundary stays at full colour. */
+const RECENT_SPAN = 2 * DAY;
+const STEPS = 20;
+
+const BASE_COLOUR = [51, 136, 255];
+const HOT_COLOUR = [211, 67, 42];
+const BASE_WEIGHT = 1;
+const HOT_WEIGHT = 2.5;
+const BASE_FILL_OPACITY = 0.12;
+const HOT_FILL_OPACITY = 0.55;
+
+type ChangeProperties = { changedAt?: string; change?: string };
+type FeatureLayer = L.Path & { feature?: Feature<Geometry, ChangeProperties> };
+
+const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
+
+const recentStyles: L.PathOptions[] = Array.from({ length: STEPS + 1 }, (_, index) => {
+    const t = index / STEPS;
+    const colour = BASE_COLOUR.map((channel, i) =>
+        Math.round(lerp(HOT_COLOUR[i], channel, t)),
+    ).join(',');
+    return {
+        color: `rgb(${colour})`,
+        weight: lerp(HOT_WEIGHT, BASE_WEIGHT, t),
+        fillColor: `rgb(${colour})`,
+        fillOpacity: lerp(HOT_FILL_OPACITY, BASE_FILL_OPACITY, t),
+    };
+});
+
+const recentBucket = (changedAt: unknown, selectedTime: number): number => {
+    if (typeof changedAt !== 'string') {
+        return STEPS;
+    }
+    const changed = Date.parse(changedAt);
+    if (Number.isNaN(changed)) {
+        return STEPS;
+    }
+    const age = selectedTime - changed;
+    if (age <= 0) {
+        return 0;
+    }
+    if (age >= RECENT_SPAN) {
+        return STEPS;
+    }
+    return Math.floor((age / RECENT_SPAN) * STEPS);
+};
 
 const changeStyle = (change: unknown): L.PathOptions => {
     if (change === 'removed') {
@@ -23,14 +71,22 @@ const changeStyle = (change: unknown): L.PathOptions => {
 export function MapView({
     collection,
     highlights,
+    selectedTime,
 }: {
     collection: FeatureCollection | null;
     highlights: FeatureCollection | null;
+    selectedTime: number;
 }) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<L.Map | null>(null);
     const layerRef = useRef<L.GeoJSON | null>(null);
     const highlightRef = useRef<L.GeoJSON | null>(null);
+    const selectedTimeRef = useRef(selectedTime);
+    const bucketCache = useRef<Map<L.Path, number>>(new Map());
+
+    useEffect(() => {
+        selectedTimeRef.current = selectedTime;
+    }, [selectedTime]);
 
     useEffect(() => {
         if (containerRef.current == null || mapRef.current != null) {
@@ -61,10 +117,35 @@ export function MapView({
             map.removeLayer(layerRef.current);
             layerRef.current = null;
         }
+        bucketCache.current.clear();
         if (collection != null) {
-            layerRef.current = L.geoJSON(collection).addTo(map);
+            layerRef.current = L.geoJSON(collection, {
+                style: (feature) =>
+                    recentStyles[
+                        recentBucket(feature?.properties?.changedAt, selectedTimeRef.current)
+                    ],
+            }).addTo(map);
         }
     }, [collection]);
+
+    useEffect(() => {
+        const layer = layerRef.current;
+        if (layer == null) {
+            return;
+        }
+        layer.eachLayer((sub) => {
+            const path = sub as FeatureLayer;
+            if (typeof path.setStyle !== 'function') {
+                return;
+            }
+            const bucket = recentBucket(path.feature?.properties?.changedAt, selectedTime);
+            if (bucketCache.current.get(path) === bucket) {
+                return;
+            }
+            bucketCache.current.set(path, bucket);
+            path.setStyle(recentStyles[bucket]);
+        });
+    }, [selectedTime, collection]);
 
     useEffect(() => {
         const map = mapRef.current;
@@ -80,7 +161,7 @@ export function MapView({
         }
         const layer = L.geoJSON(highlights, {
             pane: CHANGES_PANE,
-            style: (feature?: Feature<Geometry, { change?: string }>) =>
+            style: (feature?: Feature<Geometry, ChangeProperties>) =>
                 changeStyle(feature?.properties?.change),
         }).addTo(map);
         highlightRef.current = layer;

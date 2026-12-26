@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Gauge, Pause, Play } from 'lucide-react';
 import { timeDay, timeHour, timeMonth, timeWeek, timeYear } from 'd3-time';
 import {
     DAY,
@@ -305,14 +306,21 @@ export function Timeline({
     return (
         <div className="timeline">
             <div className="timeline__controls">
-                <button type="button" className="timeline__button" onClick={onTogglePlay}>
-                    {playing ? 'Pause' : 'Play'}
+                <button
+                    type="button"
+                    className="timeline__button timeline__button--icon"
+                    onClick={onTogglePlay}
+                    aria-label={playing ? 'Pause' : 'Play'}
+                    title={playing ? 'Pause (space)' : 'Play (space)'}
+                >
+                    {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
                 </button>
                 <label className="timeline__speed">
-                    Speed
+                    <Gauge size={16} aria-hidden />
                     <select
                         value={speedIndex}
                         onChange={(event) => onSpeedChange(Number(event.target.value))}
+                        aria-label="Playback speed"
                     >
                         {SPEEDS.map((speed, index) => (
                             <option key={speed.label} value={index}>

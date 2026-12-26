@@ -1,12 +1,13 @@
 import { FeatureCollection, Geometry } from 'geojson';
 
-type GeoJsonRow = { id: string; location: string | null; geometry: string };
+type GeoJsonRow = { id: string; location: string | null; geometry: string; created_at?: string };
 
 const toFeature = (row: GeoJsonRow, change?: 'created' | 'removed') => ({
     type: 'Feature' as const,
     id: row.id,
     properties: {
         location: row.location,
+        ...(row.created_at != null ? { changedAt: row.created_at } : {}),
         ...(change != null ? { change } : {}),
     },
     geometry: JSON.parse(row.geometry) as Geometry,

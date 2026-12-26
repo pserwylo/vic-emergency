@@ -180,7 +180,7 @@ export function App() {
 
     return (
         <div className="app">
-            <MapView collection={collection} highlights={highlights} />
+            <MapView collection={collection} highlights={highlights} selectedTime={selectedTime} />
             <Timeline
                 timepoints={timepoints}
                 selectedTime={selectedTime}
