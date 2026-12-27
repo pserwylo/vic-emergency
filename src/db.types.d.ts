@@ -116,6 +116,40 @@ export interface PressReference {
     url: string;
 }
 
+export interface WeatherFetch {
+    fetched_at: number;
+    id: Generated<number>;
+    inserted_count: number;
+    observation_count: number;
+    station_count: number;
+}
+
+export interface WeatherObservation {
+    air_temp: number | null;
+    apparent_temp: number | null;
+    captured_at: number | null;
+    gust_kmh: number | null;
+    observed_at: number;
+    rain_trace: number | null;
+    rel_humidity: number | null;
+    wind_dir: string | null;
+    wind_dir_deg: number | null;
+    wind_spd_kmh: number | null;
+    wmo: number;
+}
+
+export interface WeatherStation {
+    bom_id: string | null;
+    first_seen_at: string;
+    last_seen_at: string;
+    lat: number;
+    lon: number;
+    name: string;
+    state: string;
+    station_type: string | null;
+    wmo: Generated<number>;
+}
+
 export interface DB {
     feature: Feature;
     fire: Fire;
@@ -127,4 +161,7 @@ export interface DB {
     incident: Incident;
     incident_version: IncidentVersion;
     press_reference: PressReference;
+    weather_fetch: WeatherFetch;
+    weather_observation: WeatherObservation;
+    weather_station: WeatherStation;
 }

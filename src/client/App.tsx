@@ -3,6 +3,7 @@ import type { FeatureCollection } from 'geojson';
 import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
 import { TimeCard } from './components/TimeCard';
+import { useWeather } from './components/useWeather';
 import { fetchChanges, fetchFeatureCollection, fetchTimepoints } from './lib/api';
 import { unionOverlappingFeatures } from './lib/union';
 import { MIN_SPAN, SPEEDS, clamp, resolveTimepoint } from './lib/time';
@@ -26,6 +27,15 @@ export function App() {
     const [highlights, setHighlights] = useState<FeatureCollection | null>(null);
     const [bounds, setBounds] = useState<BBox | null>(() => initial?.bbox ?? null);
     const lastUrlRef = useRef<string | null>(null);
+
+    // The map centre drives both the sun/moon arc and the nearest weather station.
+    const centre = useMemo(
+        () =>
+            bounds != null
+                ? { lat: (bounds[1] + bounds[3]) / 2, lng: (bounds[0] + bounds[2]) / 2 }
+                : { lat: -37.0, lng: 144.2 },
+        [bounds],
+    );
 
     const selectedTimeRef = useRef<number | null>(selectedTime);
     useEffect(() => {
@@ -63,6 +73,8 @@ export function App() {
             timepoints && selectedTime != null ? resolveTimepoint(timepoints, selectedTime) : null,
         [timepoints, selectedTime],
     );
+
+    const weather = useWeather(activeTimepoint, centre.lat, centre.lng);
 
     useEffect(() => {
         if (activeTimepoint == null) {
@@ -245,11 +257,6 @@ export function App() {
         return <div className="app-message">Loading…</div>;
     }
 
-    const centre =
-        bounds != null
-            ? { lat: (bounds[1] + bounds[3]) / 2, lng: (bounds[0] + bounds[2]) / 2 }
-            : { lat: -37.0, lng: 144.2 };
-
     return (
         <div className="app">
             <div className="app__map">
@@ -260,7 +267,7 @@ export function App() {
                     initialBounds={initial?.bbox ?? null}
                     onBoundsChange={handleBoundsChange}
                 />
-                <TimeCard time={selectedTime} lat={centre.lat} lng={centre.lng} />
+                <TimeCard time={selectedTime} lat={centre.lat} lng={centre.lng} weather={weather} />
             </div>
             <Timeline
                 timepoints={timepoints}

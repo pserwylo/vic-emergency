@@ -1,5 +1,6 @@
-import { DAY, MINUTE, clamp, formatFull } from '../lib/time';
+import { DAY, MINUTE, clamp, formatDate, formatFull, formatTime } from '../lib/time';
 import { sunTimes } from '../lib/solar';
+import type { WeatherSnapshot } from '../lib/api';
 
 /** Half-width of the dawn/dusk blend window on either side of sunrise/sunset. */
 const TWILIGHT = 40 * MINUTE;
@@ -67,7 +68,35 @@ function daynessAt(time: number, lat: number, lng: number): number {
 
 const TICKS = Array.from({ length: 12 }, (_, index) => index * 30);
 
-export function TimeCard({ time, lat, lng }: { time: number; lat: number; lng: number }) {
+/** Conditions on one line, wind on its own line so it never breaks mid-reading. */
+const weatherSummary = (
+    weather: WeatherSnapshot,
+): { conditions: string | null; wind: string | null } => {
+    const conditions = [
+        weather.airTemp == null ? null : `${weather.airTemp.toFixed(1)}°C`,
+        weather.relHumidity == null ? null : `${weather.relHumidity}%`,
+    ]
+        .filter((part): part is string => part != null)
+        .join(' · ');
+    const wind =
+        weather.windSpdKmh == null
+            ? null
+            : `${weather.windDir == null ? '' : `${weather.windDir} `}${weather.windSpdKmh}` +
+              `${weather.gustKmh == null ? '' : ` (${weather.gustKmh})`} km/h`;
+    return { conditions: conditions === '' ? null : conditions, wind };
+};
+
+export function TimeCard({
+    time,
+    lat,
+    lng,
+    weather,
+}: {
+    time: number;
+    lat: number;
+    lng: number;
+    weather: WeatherSnapshot | null;
+}) {
     const { phase, progress } = phaseAt(time, lat, lng);
     const night = 1 - daynessAt(time, lat, lng);
 
@@ -77,6 +106,14 @@ export function TimeCard({ time, lat, lng }: { time: number; lat: number; lng: n
     const faceStroke = mix([197, 202, 211], [78, 89, 110], night);
 
     const date = new Date(time);
+    const observedTime = weather == null ? null : Date.parse(weather.observedAt);
+    const observedLabel =
+        observedTime == null
+            ? ''
+            : new Date(observedTime).toDateString() === date.toDateString()
+              ? formatTime(observedTime)
+              : `${formatDate(observedTime)} ${formatTime(observedTime)}`;
+    const summary = weather == null ? null : weatherSummary(weather);
     const seconds = date.getSeconds() + date.getMilliseconds() / 1000;
     const minutes = date.getMinutes() + seconds / 60;
     const hours = (date.getHours() % 12) + minutes / 60;
@@ -154,6 +191,25 @@ export function TimeCard({ time, lat, lng }: { time: number; lat: number; lng: n
             </svg>
 
             <div className="time-card__readout">{formatFull(time)}</div>
+
+            {weather != null && (
+                <div className="time-card__weather">
+                    <div className="time-card__weather-values">
+                        {summary?.conditions != null && <div>{summary.conditions}</div>}
+                        {summary?.wind != null && (
+                            <div className="time-card__weather-wind">{summary.wind}</div>
+                        )}
+                    </div>
+                    <div className="time-card__weather-station">
+                        {weather.station.name} · {observedLabel}
+                    </div>
+                    <div className="time-card__weather-source">
+                        <a href="https://www.bom.gov.au" target="_blank" rel="noopener noreferrer">
+                            © Bureau of Meteorology
+                        </a>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

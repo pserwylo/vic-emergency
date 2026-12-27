@@ -28,6 +28,38 @@ export async function fetchChanges(at: number): Promise<FeatureCollection> {
     return (await response.json()) as FeatureCollection;
 }
 
+export type WeatherSnapshot = {
+    station: { wmo: number; name: string; lat: number; lon: number };
+    observedAt: string;
+    airTemp: number | null;
+    apparentTemp: number | null;
+    relHumidity: number | null;
+    rainTrace: number | null;
+    windDir: string | null;
+    windDirDeg: number | null;
+    windSpdKmh: number | null;
+    gustKmh: number | null;
+    distanceKm: number;
+};
+
+/** Latest BOM observation at or before `at` from the station nearest `lat`/`lng`, or null. */
+export async function fetchWeather(
+    at: number,
+    lat: number,
+    lng: number,
+): Promise<WeatherSnapshot | null> {
+    const query = new URLSearchParams({
+        at: new Date(at).toISOString(),
+        lat: String(lat),
+        lng: String(lng),
+    });
+    const response = await fetch(`/api/weather?${query.toString()}`);
+    if (!response.ok) {
+        throw new Error(`Failed to load weather (${response.status})`);
+    }
+    return (await response.json()) as WeatherSnapshot | null;
+}
+
 export type FireListItem = {
     id: string;
     slug: string;

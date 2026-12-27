@@ -1,13 +1,20 @@
 import path from 'node:path';
 import express from 'express';
 import logger from '../logger';
-import { fetchChangedGeoJson, fetchGeoJson, fetchUniqueTimePoints } from '../db';
+import {
+    fetchChangedGeoJson,
+    fetchGeoJson,
+    fetchUniqueTimePoints,
+    fetchWeatherSnapshot,
+} from '../db';
 import { createChangeCollection, createFeatureCollection } from '../create-feature-collection';
 import { CronJob } from 'cron';
 import { fetchGeojson } from '../fetch-geojson';
 import { fetchIncidents } from '../fetch-incidents';
+import { fetchWeather } from '../fetch-weather';
 import { maybeImportGeoJson } from '../import-geojson';
 import { importIncidents } from '../import-incidents';
+import { importWeather } from '../import-weather';
 import { AxiosError } from 'axios';
 import {
     addMembers,
@@ -67,6 +74,17 @@ app.get('/api/features/:date/changes', async (req, res) => {
     const changed = await fetchChangedGeoJson(date);
 
     res.json(createChangeCollection(changed));
+});
+
+app.get('/api/weather', async (req, res) => {
+    const at = typeof req.query.at === 'string' ? new Date(req.query.at) : new Date();
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (Number.isNaN(at.getTime()) || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        res.status(400).json({ error: 'at, lat and lng are required' });
+        return;
+    }
+    res.json(await fetchWeatherSnapshot(at, lat, lng));
 });
 
 app.get('/api/fires', async (req, res) => {
@@ -274,6 +292,16 @@ CronJob.from({
                 logger.error(`Error fetching incidents: ${e.message}`);
             } else {
                 logger.error(`Error fetching incidents`);
+            }
+        }
+        try {
+            const weather = await fetchWeather();
+            await importWeather(weather);
+        } catch (e) {
+            if (e instanceof AxiosError) {
+                logger.error(`Error fetching weather: ${e.message}`);
+            } else {
+                logger.error(`Error fetching weather`);
             }
         }
         logger.info(`Will check again in ${cronMins} minutes.`);

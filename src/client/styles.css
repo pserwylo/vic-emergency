@@ -75,6 +75,37 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
+.time-card__weather {
+    margin-top: 0.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+}
+
+.time-card__weather-values {
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+}
+
+.time-card__weather-wind {
+    white-space: nowrap;
+}
+
+.time-card__weather-station,
+.time-card__weather-source {
+    font-size: 0.62rem;
+    line-height: 1.2;
+    opacity: 0.75;
+}
+
+/* The card ignores pointer events so the map stays clickable; the attribution link must not. */
+.time-card__weather-source a {
+    color: inherit;
+    pointer-events: auto;
+}
+
 .timeline {
     border-top: 1px solid #d0d0d0;
     background: #ffffff;

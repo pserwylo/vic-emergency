@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Gauge, Pause, Play, Repeat } from 'lucide-react';
+import { Gauge, Pause, Play, Repeat, SkipForward } from 'lucide-react';
 import { timeDay, timeHour, timeMonth, timeWeek, timeYear } from 'd3-time';
 import {
     DAY,
@@ -328,6 +328,15 @@ export function Timeline({
                     title="Loop within the zoomed range"
                 >
                     <Repeat size={16} aria-hidden />
+                </button>
+                <button
+                    type="button"
+                    className="timeline__button timeline__button--icon"
+                    onClick={() => onSelectTime(fullEnd)}
+                    aria-label="Jump to latest"
+                    title="Jump to latest"
+                >
+                    <SkipForward size={16} aria-hidden />
                 </button>
                 <label className="timeline__speed">
                     <Gauge size={16} aria-hidden />

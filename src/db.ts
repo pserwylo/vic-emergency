@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Feature, Geometry } from 'geojson';
 import { EmergencyVicProperties } from './fetch-geojson';
 import { Incident } from './fetch-incidents';
+import { WeatherObservation, WeatherStation } from './fetch-weather';
 import { hashGeometry, hashIncidentState } from './hash-geojson';
 import logger from './logger';
 
@@ -538,4 +539,162 @@ const insertIncidentVersion = async (incidentNo: number, created: Date, incident
             created_at: created.toISOString(),
         })
         .execute();
+};
+
+export const upsertWeatherStations = async (stations: WeatherStation[], updateDate: Date) => {
+    const iso = updateDate.toISOString();
+    for (const station of stations) {
+        await db
+            .insertInto('weather_station')
+            .values({
+                wmo: station.wmo,
+                bom_id: station.bomId,
+                name: station.name,
+                state: station.state,
+                lat: station.lat,
+                lon: station.lon,
+                station_type: station.stationType,
+                first_seen_at: iso,
+                last_seen_at: iso,
+            })
+            .onConflict((oc) =>
+                oc.column('wmo').doUpdateSet({
+                    bom_id: station.bomId,
+                    name: station.name,
+                    state: station.state,
+                    lat: station.lat,
+                    lon: station.lon,
+                    station_type: station.stationType,
+                    last_seen_at: iso,
+                }),
+            )
+            .execute();
+    }
+};
+
+export const insertWeatherObservations = async (
+    observations: WeatherObservation[],
+    capturedAt: number,
+) => {
+    let inserted = 0;
+    for (const observation of observations) {
+        const result = await db
+            .insertInto('weather_observation')
+            .values({
+                wmo: observation.wmo,
+                observed_at: observation.observedAt,
+                captured_at: capturedAt,
+                air_temp: observation.airTemp,
+                apparent_temp: observation.apparentTemp,
+                rel_humidity: observation.relHumidity,
+                rain_trace: observation.rainTrace,
+                wind_dir: observation.windDir,
+                wind_dir_deg: observation.windDirDeg,
+                wind_spd_kmh: observation.windSpdKmh,
+                gust_kmh: observation.gustKmh,
+            })
+            .onConflict((oc) => oc.columns(['wmo', 'observed_at']).doNothing())
+            .executeTakeFirst();
+        inserted += Number(result.numInsertedOrUpdatedRows ?? 0);
+    }
+    return inserted;
+};
+
+export const recordWeatherFetch = async (
+    fetchedAt: number,
+    stationCount: number,
+    observationCount: number,
+    insertedCount: number,
+) => {
+    await db
+        .insertInto('weather_fetch')
+        .values({
+            fetched_at: fetchedAt,
+            station_count: stationCount,
+            observation_count: observationCount,
+            inserted_count: insertedCount,
+        })
+        .execute();
+};
+
+export type WeatherSnapshot = {
+    station: { wmo: number; name: string; lat: number; lon: number };
+    observedAt: string;
+    airTemp: number | null;
+    apparentTemp: number | null;
+    relHumidity: number | null;
+    rainTrace: number | null;
+    windDir: string | null;
+    windDirDeg: number | null;
+    windSpdKmh: number | null;
+    gustKmh: number | null;
+    distanceKm: number;
+};
+
+const EARTH_RADIUS_KM = 6371;
+
+const haversineKm = (aLat: number, aLon: number, bLat: number, bLon: number) => {
+    const toRad = (degrees: number) => (degrees * Math.PI) / 180;
+    const dLat = toRad(bLat - aLat);
+    const dLon = toRad(bLon - aLon);
+    const h =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2;
+    return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
+};
+
+const HOUR_SECONDS = 60 * 60;
+
+/** A station's latest reading is only trusted while it is recent for that reporting cadence. */
+const maxObservationAgeSeconds = (stationType: string | null) =>
+    stationType === 'Non-AWS' ? 26 * HOUR_SECONDS : 2 * HOUR_SECONDS;
+
+/**
+ * The latest observation in [at - maxAge, at] from the nearest station reporting within that
+ * window. Never returns an observation from after `at`. Returns null when no nearby station has
+ * recent data, including times before weather capture began.
+ */
+export const fetchWeatherSnapshot = async (
+    at: Date,
+    lat: number,
+    lng: number,
+): Promise<WeatherSnapshot | null> => {
+    const seconds = Math.floor(at.getTime() / 1000);
+    const stations = await db.selectFrom('weather_station').selectAll().execute();
+
+    const nearestFirst = stations
+        .map((station) => ({
+            station,
+            distanceKm: haversineKm(lat, lng, station.lat, station.lon),
+        }))
+        .sort((a, b) => a.distanceKm - b.distanceKm);
+
+    for (const { station, distanceKm } of nearestFirst) {
+        const observation = await db
+            .selectFrom('weather_observation')
+            .selectAll()
+            .where('wmo', '=', station.wmo)
+            .where('observed_at', '<=', seconds)
+            .where('observed_at', '>=', seconds - maxObservationAgeSeconds(station.station_type))
+            .orderBy('observed_at', 'desc')
+            .limit(1)
+            .executeTakeFirst();
+        if (observation == null) {
+            continue;
+        }
+        return {
+            station: { wmo: station.wmo, name: station.name, lat: station.lat, lon: station.lon },
+            observedAt: new Date(observation.observed_at * 1000).toISOString(),
+            airTemp: observation.air_temp,
+            apparentTemp: observation.apparent_temp,
+            relHumidity: observation.rel_humidity,
+            rainTrace: observation.rain_trace,
+            windDir: observation.wind_dir,
+            windDirDeg: observation.wind_dir_deg,
+            windSpdKmh: observation.wind_spd_kmh,
+            gustKmh: observation.gust_kmh,
+            distanceKm,
+        };
+    }
+    return null;
 };
