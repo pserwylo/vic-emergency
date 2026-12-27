@@ -165,23 +165,3 @@ export const unionOverlappingFeatures = (collection: FeatureCollection): Feature
     }
     return { type: 'FeatureCollection', features: merged };
 };
-
-/**
- * Merge every feature into a single MultiPolygon. Use when the whole collection shares one style
- * (a fire's burnt area), so disjoint pieces simply render as separate parts of the one shape.
- */
-export const unionAllFeatures = (collection: FeatureCollection): FeatureCollection => {
-    const features = collection.features;
-    if (features.length < 2) {
-        return collection;
-    }
-    const polys = features.map((feature) => toMultiPoly(feature.geometry));
-    const extents = polys.map(extentOf);
-    const indices = features.map((_, index) => index).filter((index) => !isEmpty(polys[index]));
-    if (indices.length < 2) {
-        return collection;
-    }
-    const merged: Feature[] = [];
-    appendMerged(merged, features, polys, extents, indices);
-    return { type: 'FeatureCollection', features: merged };
-};

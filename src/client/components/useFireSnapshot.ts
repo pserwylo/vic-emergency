@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type { FireMember } from '../lib/api';
 import { memberAuthoredAt } from '../lib/api';
+import { unionOverlappingFeatures } from '../lib/union';
 
 type FireProperties = { featureId?: string; changedAt?: string };
 
@@ -49,8 +50,8 @@ function bboxArea(geometry: Geometry | null): number | null {
  * member geometries visible at the cursor. A member is visible while its
  * `[authored_at, removed_at)` window contains the cursor; on top of that we carry the fire's
  * last substantial footprint forward, so a transient feed gap does not collapse the fire to a
- * stray fragment. Each feature keeps its own `changedAt` so the map can shade it by how recently
- * it was authored.
+ * stray fragment. Overlapping members are unioned so translucent fills do not stack; disjoint
+ * members keep their own `changedAt` so the map can still shade them by recency.
  */
 export function useFireSnapshot(
     source: FeatureCollection | null,
@@ -111,12 +112,10 @@ export function useFireSnapshot(
             return { type: 'FeatureCollection', features: [] };
         }
         const visible = new Set(visibleKey.split('|'));
-        return {
-            type: 'FeatureCollection',
-            features: source.features.filter((candidate) =>
-                visible.has((candidate.properties as FireProperties | null)?.featureId ?? ''),
-            ),
-        };
+        const features = source.features.filter((candidate) =>
+            visible.has((candidate.properties as FireProperties | null)?.featureId ?? ''),
+        );
+        return unionOverlappingFeatures({ type: 'FeatureCollection', features });
     }, [source, visibleKey]);
 
     return { times, snapshot };
