@@ -3,29 +3,128 @@
  * Please do not edit it manually.
  */
 
+import type { ColumnType } from 'kysely';
+
+export type Generated<T> =
+    T extends ColumnType<infer S, infer I, infer U>
+        ? ColumnType<S, I | undefined, U>
+        : ColumnType<T, T | undefined, T>;
+
 export interface Feature {
-  created_at: string;
-  id: string;
-  location: string | null;
-  removed_at: string | null;
-  updated_at: string;
+    authored_at: string | null;
+    created_at: string;
+    id: string;
+    location: string | null;
+    removed_at: string | null;
+    updated_at: string;
+}
+
+export interface Fire {
+    created_at: string;
+    first_seen_at: string;
+    id: string;
+    kind: string;
+    last_seen_at: string;
+    official_name: string | null;
+    parent_fire_id: string | null;
+    peak_area_km2: number;
+    public_name: string | null;
+    significance: string;
+    significance_score: number;
+    slug: string;
+    snapshot_count: number;
+    span_days: number;
+    status: string;
+    updated_at: string;
+}
+
+export interface FireEvent {
+    actor_id: string | null;
+    at: string;
+    detail: string | null;
+    fire_id: string;
+    id: Generated<number | null>;
+    kind: string;
+}
+
+export interface FireMember {
+    confidence: number | null;
+    created_at: string;
+    feature_id: string;
+    fire_id: string;
+    method: string;
+}
+
+export interface FireName {
+    created_at: string;
+    fire_id: string;
+    source: string;
+    text: string;
 }
 
 export interface Geometry {
-  created_at: string;
-  feature_id: string;
-  geometry: string;
-  hash: string;
-  removed_at: string | null;
+    created_at: string;
+    feature_id: string;
+    geometry: string;
+    hash: string;
+    removed_at: string | null;
 }
 
 export interface ImportJob {
-  created_at: string;
-  hash: string;
+    created_at: string;
+    hash: string;
+}
+
+export interface Incident {
+    agency: string | null;
+    created_at: string;
+    district: string | null;
+    incident_no: Generated<number>;
+    latitude: number;
+    longitude: number;
+    municipality: string | null;
+    origin_at: string;
+    removed_at: string | null;
+    territory: string | null;
+    updated_at: string;
+}
+
+export interface IncidentVersion {
+    category1: string | null;
+    category2: string | null;
+    created_at: string;
+    hash: string;
+    incident_no: number;
+    incident_type: string | null;
+    location: string | null;
+    name: string | null;
+    removed_at: string | null;
+    resource_count: number | null;
+    size: string | null;
+    status: string | null;
+}
+
+export interface PressReference {
+    created_at: string;
+    fire_id: string | null;
+    id: Generated<number | null>;
+    matched_term: string | null;
+    published_at: string | null;
+    publisher: string | null;
+    relevance: number | null;
+    title: string;
+    url: string;
 }
 
 export interface DB {
-  feature: Feature;
-  geometry: Geometry;
-  import_job: ImportJob;
+    feature: Feature;
+    fire: Fire;
+    fire_event: FireEvent;
+    fire_member: FireMember;
+    fire_name: FireName;
+    geometry: Geometry;
+    import_job: ImportJob;
+    incident: Incident;
+    incident_version: IncidentVersion;
+    press_reference: PressReference;
 }

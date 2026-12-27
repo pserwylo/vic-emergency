@@ -1,15 +1,16 @@
-import { DB } from './db.types' // this is the Database interface we defined earlier
-import SQLite from 'better-sqlite3'
-import {Kysely, SqliteDialect} from 'kysely'
+import { DB } from './db.types'; // this is the Database interface we defined earlier
+import SQLite from 'better-sqlite3';
+import { Kysely, SqliteDialect } from 'kysely';
 import path from 'node:path';
-import {Feature, Geometry} from "geojson";
-import {EmergencyVicProperties} from "./fetch-geojson";
-import {hashGeometry} from "./hash-geojson";
-import logger from "./logger";
+import { Feature, Geometry } from 'geojson';
+import { EmergencyVicProperties } from './fetch-geojson';
+import { Incident } from './fetch-incidents';
+import { hashGeometry, hashIncidentState } from './hash-geojson';
+import logger from './logger';
 
 const dialect = new SqliteDialect({
     database: new SQLite(path.join(__dirname, '..', 'data.sqlite')),
-})
+});
 
 // Database interface is passed to Kysely's constructor, and from now on, Kysely
 // knows your database structure.
@@ -17,39 +18,47 @@ const dialect = new SqliteDialect({
 // to communicate with your database.
 export const db = new Kysely<DB>({
     dialect,
-})
+});
 
 export const insertJob = async (hash: string) => {
-    await db.insertInto('import_job').values({
-        hash,
-        created_at: new Date().toISOString(),
-    }).execute();
-}
+    await db
+        .insertInto('import_job')
+        .values({
+            hash,
+            created_at: new Date().toISOString(),
+        })
+        .execute();
+};
 
 export const hashExists = async (hash: string) => {
-    const result = await db.selectFrom('import_job').selectAll().where('hash', '=', hash).executeTakeFirst();
+    const result = await db
+        .selectFrom('import_job')
+        .selectAll()
+        .where('hash', '=', hash)
+        .executeTakeFirst();
     return result !== undefined;
-}
+};
 
-export const fetchUniqueTimePoints = async ()=> {
-    const createdAtQuery = db.selectFrom('geometry')
+export const fetchUniqueTimePoints = async () => {
+    const createdAtQuery = db
+        .selectFrom('geometry')
         .select(['created_at as time_point'])
         .where('created_at', 'is not', null);
 
-    const removedAtQuery = db.selectFrom('geometry')
+    const removedAtQuery = db
+        .selectFrom('geometry')
         .select(['removed_at as time_point'])
         .where('removed_at', 'is not', null);
 
-    // @ts-ignore It thinks removed_at is string|null, but there is a "WHERE is not null"
-    const dates = await createdAtQuery.union(removedAtQuery)
-        .distinct()
-        .execute();
+    // @ts-expect-error It thinks removed_at is string|null, but there is a "WHERE is not null"
+    const dates = await createdAtQuery.union(removedAtQuery).distinct().execute();
 
     return dates.map((d) => new Date(d.time_point));
-}
+};
 
 export const fetchGeoJson = async (date: Date) => {
-    const query = db.selectFrom('feature')
+    const query = db
+        .selectFrom('feature')
         .innerJoin('geometry', 'feature.id', 'geometry.feature_id')
         .where((eb) =>
             eb.and([
@@ -58,7 +67,7 @@ export const fetchGeoJson = async (date: Date) => {
                     eb('feature.removed_at', 'is', null),
                     eb('feature.removed_at', '>', date.toISOString()),
                 ]),
-            ])
+            ]),
         )
         .where((eb) =>
             eb.and([
@@ -67,26 +76,61 @@ export const fetchGeoJson = async (date: Date) => {
                     eb('geometry.removed_at', 'is', null),
                     eb('geometry.removed_at', '>', date.toISOString()),
                 ]),
-            ])
+            ]),
         )
-        .select(['feature.id', 'feature.location', 'geometry.geometry']);
+        .select([
+            'feature.id',
+            'feature.location',
+            'feature.authored_at',
+            'geometry.geometry',
+            'geometry.created_at',
+        ]);
 
     return await query.execute();
-}
+};
 
-export const deactivateRemovedFeatures = async (activeFeatures: Feature<Geometry, EmergencyVicProperties>[], updateDate: Date) => {
-    const deactivatedFeatures = await db.updateTable('feature')
+export const fetchChangedGeoJson = async (date: Date) => {
+    const iso = date.toISOString();
+
+    const createdQuery = db
+        .selectFrom('feature')
+        .innerJoin('geometry', 'feature.id', 'geometry.feature_id')
+        .where('geometry.created_at', '=', iso)
+        .select(['feature.id', 'feature.location', 'geometry.geometry']);
+
+    const removedQuery = db
+        .selectFrom('feature')
+        .innerJoin('geometry', 'feature.id', 'geometry.feature_id')
+        .where('geometry.removed_at', '=', iso)
+        .select(['feature.id', 'feature.location', 'geometry.geometry']);
+
+    const [created, removed] = await Promise.all([createdQuery.execute(), removedQuery.execute()]);
+
+    return { created, removed };
+};
+
+export const deactivateRemovedFeatures = async (
+    activeFeatures: Feature<Geometry, EmergencyVicProperties>[],
+    updateDate: Date,
+) => {
+    const deactivatedFeatures = await db
+        .updateTable('feature')
         .set({
             removed_at: updateDate.toISOString(),
         })
-        .where('id', 'not in', activeFeatures.map(f => f.properties.id))
+        .where(
+            'id',
+            'not in',
+            activeFeatures.map((f) => f.properties.id),
+        )
         .where('removed_at', 'is', null)
         .returning('id')
         .execute();
 
-    const deactivatedFeatureIds = deactivatedFeatures.map(f => f.id);
+    const deactivatedFeatureIds = deactivatedFeatures.map((f) => f.id);
 
-    await db.updateTable('geometry')
+    await db
+        .updateTable('geometry')
         .set({
             removed_at: updateDate.toISOString(),
         })
@@ -95,9 +139,41 @@ export const deactivateRemovedFeatures = async (activeFeatures: Feature<Geometry
         .execute();
 
     return deactivatedFeatureIds;
-}
+};
 
-export const upsertFeature = async (featureGeoJson: Feature<Geometry, EmergencyVicProperties>, updateDate: Date) => {
+/**
+ * The upstream feed stamps each feature with the time it authored the polygon. We store that
+ * separately from our capture time so a polygon carried in by a later import keeps its real date.
+ */
+const authoredAtOf = (feature: Feature<Geometry, EmergencyVicProperties>): string | null => {
+    const parsed = new Date(feature.properties.created);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+};
+
+/** Rows imported before provenance was captured have no `authored_at`; fill it in when we see them. */
+const maybeBackfillAuthoredAt = async (
+    existing: FeatureDTO,
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+) => {
+    if (existing.authored_at != null) {
+        return;
+    }
+    const authoredAt = authoredAtOf(featureGeoJson);
+    if (authoredAt == null) {
+        return;
+    }
+    logger.info(`Backfilling authored_at for feature ${featureGeoJson.properties.id}.`);
+    await db
+        .updateTable('feature')
+        .set({ authored_at: authoredAt })
+        .where('id', '=', featureGeoJson.properties.id)
+        .execute();
+};
+
+export const upsertFeature = async (
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+    updateDate: Date,
+) => {
     const id = featureGeoJson.properties.id;
 
     const feature = await findFeature(id);
@@ -105,22 +181,34 @@ export const upsertFeature = async (featureGeoJson: Feature<Geometry, EmergencyV
     if (feature === undefined) {
         await insertNewFeature(featureGeoJson, updateDate);
     } else if (feature.removed_at != null) {
-        logger.warn(`Feature ${id} already in DB, but has been removed.`);
+        await reactivateFeature(feature, featureGeoJson, updateDate);
     } else {
         await updateExistingFeature(feature, featureGeoJson, updateDate);
     }
-}
+};
 
-const updateExistingFeature = async (existingFeature: FeatureDTO, featureGeoJson: Feature<Geometry, EmergencyVicProperties>, updateDate: Date) => {
+const updateExistingFeature = async (
+    existingFeature: FeatureDTO,
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+    updateDate: Date,
+) => {
     const id = featureGeoJson.properties.id;
     logger.debug(`Updating existing feature ${id}.`);
 
     if (existingFeature.location !== featureGeoJson.properties.location) {
-        logger.info(`Updating location for feature ${id} to "${featureGeoJson.properties.location}"`);
-        await db.updateTable('feature').set({
-            location: featureGeoJson.properties.location,
-        }).where('id', '=', id).execute();
+        logger.info(
+            `Updating location for feature ${id} to "${featureGeoJson.properties.location}"`,
+        );
+        await db
+            .updateTable('feature')
+            .set({
+                location: featureGeoJson.properties.location,
+            })
+            .where('id', '=', id)
+            .execute();
     }
+
+    await maybeBackfillAuthoredAt(existingFeature, featureGeoJson);
 
     const geometryHash = hashGeometry(featureGeoJson.geometry);
     const matchingGeometry = await findGeometryByFeatureAndHash(id, geometryHash);
@@ -128,27 +216,85 @@ const updateExistingFeature = async (existingFeature: FeatureDTO, featureGeoJson
     if (matchingGeometry != null) {
         logger.debug(`No need to update geometry, already exists with hash ${geometryHash}`);
     } else {
-        logger.info(`Geometry for feature ${id} has been updated. This makes previous geometry no longer needed. Deactivating old geometry.`);
+        logger.info(
+            `Geometry for feature ${id} has been updated. This makes previous geometry no longer needed. Deactivating old geometry.`,
+        );
         await deactivateGeometryForFeature(id, updateDate);
 
-        logger.info(`Inserting new geometry for feature ${id} (after deactivating old geometry).`)
+        logger.info(`Inserting new geometry for feature ${id} (after deactivating old geometry).`);
         await insertGeometry(id, updateDate, featureGeoJson.geometry);
     }
-}
+};
 
-const insertNewFeature = async (featureGeoJson: Feature<Geometry, EmergencyVicProperties>, updatedDate: Date) => {
+/**
+ * A feature that had been marked removed has reappeared in the feed (e.g. a transient feed
+ * omission, or an incident resuming). Reactivate it, reviving the matching geometry or inserting
+ * the new one. Mirrors `upsertIncident`'s reactivation behaviour.
+ */
+const reactivateFeature = async (
+    existingFeature: FeatureDTO,
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+    updateDate: Date,
+) => {
     const id = featureGeoJson.properties.id;
-    logger.info(`Inserting new feature ${id}`)
-    await db.insertInto('feature').values({
-        id,
-        location: featureGeoJson.properties.location,
-        created_at: updatedDate.toISOString(),
-        updated_at: updatedDate.toISOString(),
-    }).execute();
+    const iso = updateDate.toISOString();
+    logger.info(`Feature ${id} reappeared after removal. Reactivating.`);
 
-    logger.debug(`Inserting geometry for new feature ${id}`)
+    await db
+        .updateTable('feature')
+        .set({
+            removed_at: null,
+            updated_at: iso,
+            location: featureGeoJson.properties.location,
+        })
+        .where('id', '=', id)
+        .execute();
+
+    await maybeBackfillAuthoredAt(existingFeature, featureGeoJson);
+
+    const geometryHash = hashGeometry(featureGeoJson.geometry);
+    const matchingGeometry = await findGeometryByFeatureAndHash(id, geometryHash);
+
+    if (matchingGeometry != null) {
+        logger.debug(`Reactivating existing geometry for feature ${id} (hash ${geometryHash}).`);
+        await db
+            .updateTable('geometry')
+            .set({ removed_at: null })
+            .where('feature_id', '=', id)
+            .where('hash', '=', geometryHash)
+            .execute();
+    } else {
+        const activeGeometry = await findActiveGeometryByFeature(id);
+        if (activeGeometry.length > 0) {
+            await updateGeometryDeactivate(
+                activeGeometry.map((geometry) => geometry.hash),
+                updateDate,
+            );
+        }
+        await insertGeometry(id, updateDate, featureGeoJson.geometry);
+    }
+};
+
+const insertNewFeature = async (
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+    updatedDate: Date,
+) => {
+    const id = featureGeoJson.properties.id;
+    logger.info(`Inserting new feature ${id}`);
+    await db
+        .insertInto('feature')
+        .values({
+            id,
+            location: featureGeoJson.properties.location,
+            authored_at: authoredAtOf(featureGeoJson),
+            created_at: updatedDate.toISOString(),
+            updated_at: updatedDate.toISOString(),
+        })
+        .execute();
+
+    logger.debug(`Inserting geometry for new feature ${id}`);
     await insertGeometry(id, updatedDate, featureGeoJson.geometry);
-}
+};
 
 const deactivateGeometryForFeature = async (id: string, updateDate: Date) => {
     logger.debug('Finding previous (active) geometry to mark it as inactive.');
@@ -157,59 +303,239 @@ const deactivateGeometryForFeature = async (id: string, updateDate: Date) => {
     const activeGeometryToDeactivate = await findActiveGeometryByFeature(id);
 
     if (activeGeometryToDeactivate.length === 0) {
-        logger.warn(`Deactivating feature ${id} but no active geometry found.`)
+        logger.warn(`Deactivating feature ${id} but no active geometry found.`);
     } else {
         const activeGeometryHashes = activeGeometryToDeactivate.map((g) => g.hash);
 
-        logger.debug(`Deactivating geometry for feature ${id}: ["${activeGeometryHashes.join('", "')}"]`);
+        logger.debug(
+            `Deactivating geometry for feature ${id}: ["${activeGeometryHashes.join('", "')}"]`,
+        );
         await updateGeometryDeactivate(activeGeometryHashes, updateDate);
     }
-}
+};
 
-const insertGeometry = async(featureId: string, created: Date, geometry: Geometry) => {
-    const hash = hashGeometry(geometry)
-    await db.insertInto('geometry').values({
-        feature_id: featureId,
-        hash,
-        created_at: created.toISOString(),
-        geometry: JSON.stringify(geometry),
-    }).execute();
-}
+const insertGeometry = async (featureId: string, created: Date, geometry: Geometry) => {
+    const hash = hashGeometry(geometry);
+    await db
+        .insertInto('geometry')
+        .values({
+            feature_id: featureId,
+            hash,
+            created_at: created.toISOString(),
+            geometry: JSON.stringify(geometry),
+        })
+        .execute();
+};
 
 type FeatureDTO = {
     id: string;
     location: string | null;
+    authored_at: string | null;
     created_at: string;
     updated_at: string;
     removed_at: string | null;
-}
+};
 
 const findFeature = async (id: string): Promise<FeatureDTO | undefined> => {
-    return await db.selectFrom('feature')
-        .selectAll()
-        .where('id', '=', id)
-        .executeTakeFirst();
-}
+    return await db.selectFrom('feature').selectAll().where('id', '=', id).executeTakeFirst();
+};
 
 const findActiveGeometryByFeature = async (id: string) => {
-    return await db.selectFrom('geometry')
+    return await db
+        .selectFrom('geometry')
         .selectAll()
         .where('feature_id', '=', id)
         .where('removed_at', 'is', null)
         .execute();
-}
+};
 
 const findGeometryByFeatureAndHash = async (id: string, geometryHash: string) => {
-    return await db.selectFrom('geometry')
+    return await db
+        .selectFrom('geometry')
         .selectAll()
         .where('feature_id', '=', id)
         .where('hash', '=', geometryHash)
         .executeTakeFirst();
-}
+};
 
 const updateGeometryDeactivate = async (hashes: string[], updateDate: Date) => {
-    await db.updateTable('geometry')
-        .set({removed_at: updateDate.toISOString()})
+    await db
+        .updateTable('geometry')
+        .set({ removed_at: updateDate.toISOString() })
         .where('hash', 'in', hashes)
         .execute();
-}
+};
+
+/**
+ * The incident feed reports times as local (Australia/Melbourne) wall-clock strings, but anchors
+ * the last update to an epoch. Differences between two wall-clock strings are unaffected by the
+ * timezone offset, so an epoch for the origin can be reconstructed without a timezone library.
+ */
+const wallClockToUtcMillis = (localDateTime: string) => {
+    const [datePart, timePart] = localDateTime.split(' ');
+    const [day, month, year] = datePart.split('/').map(Number);
+    const [hours, minutes, seconds] = timePart.split(':').map(Number);
+    return Date.UTC(year, month - 1, day, hours, minutes, seconds ?? 0);
+};
+
+const incidentOriginDate = (incident: Incident): Date => {
+    const elapsed =
+        wallClockToUtcMillis(incident.lastUpdateDateTime) -
+        wallClockToUtcMillis(incident.originDateTime);
+    return new Date(incident.lastUpdatedDt - elapsed);
+};
+
+const incidentVersionState = (incident: Incident) => ({
+    name: incident.name,
+    location: incident.incidentLocation,
+    incident_type: incident.incidentType,
+    category1: incident.category1,
+    category2: incident.category2,
+    status: incident.incidentStatus,
+    size: incident.incidentSize,
+    resource_count: incident.resourceCount,
+});
+
+export const upsertIncident = async (incident: Incident, updateDate: Date) => {
+    const incidentNo = incident.incidentNo;
+    const existing = await findIncident(incidentNo);
+    const iso = updateDate.toISOString();
+
+    if (existing === undefined) {
+        await insertNewIncident(incident, updateDate);
+    } else if (existing.removed_at != null) {
+        logger.warn(`Incident ${incidentNo} already in DB, but had been removed. Reactivating.`);
+        await db
+            .updateTable('incident')
+            .set({ removed_at: null, updated_at: iso })
+            .where('incident_no', '=', incidentNo)
+            .execute();
+        await maybeInsertIncidentVersion(incident, updateDate);
+    } else {
+        await db
+            .updateTable('incident')
+            .set({ updated_at: iso })
+            .where('incident_no', '=', incidentNo)
+            .execute();
+        await maybeInsertIncidentVersion(incident, updateDate);
+    }
+};
+
+export const deactivateMissingIncidents = async (activeIncidents: Incident[], updateDate: Date) => {
+    const activeNos = activeIncidents.map((i) => i.incidentNo);
+    const iso = updateDate.toISOString();
+
+    const deactivated = await db
+        .updateTable('incident')
+        .set({ removed_at: iso })
+        .where('incident_no', 'not in', activeNos)
+        .where('removed_at', 'is', null)
+        .returning('incident_no')
+        .execute();
+
+    const deactivatedNos = deactivated.map((i) => i.incident_no);
+
+    if (deactivatedNos.length > 0) {
+        await db
+            .updateTable('incident_version')
+            .set({ removed_at: iso })
+            .where('incident_no', 'in', deactivatedNos)
+            .where('removed_at', 'is', null)
+            .execute();
+    }
+
+    return deactivatedNos;
+};
+
+type IncidentDTO = {
+    incident_no: number;
+    origin_at: string;
+    latitude: number;
+    longitude: number;
+    district: string | null;
+    municipality: string | null;
+    territory: string | null;
+    agency: string | null;
+    created_at: string;
+    updated_at: string;
+    removed_at: string | null;
+};
+
+const findIncident = async (incidentNo: number): Promise<IncidentDTO | undefined> => {
+    return await db
+        .selectFrom('incident')
+        .selectAll()
+        .where('incident_no', '=', incidentNo)
+        .executeTakeFirst();
+};
+
+const insertNewIncident = async (incident: Incident, updateDate: Date) => {
+    const iso = updateDate.toISOString();
+    logger.info(`Inserting new incident ${incident.incidentNo}`);
+    await db
+        .insertInto('incident')
+        .values({
+            incident_no: incident.incidentNo,
+            origin_at: incidentOriginDate(incident).toISOString(),
+            latitude: incident.latitude,
+            longitude: incident.longitude,
+            district: incident.fireDistrict,
+            municipality: incident.municipality,
+            territory: incident.territory,
+            agency: incident.agency,
+            created_at: iso,
+            updated_at: iso,
+        })
+        .execute();
+
+    await insertIncidentVersion(incident.incidentNo, updateDate, incident);
+};
+
+const maybeInsertIncidentVersion = async (incident: Incident, updateDate: Date) => {
+    const incidentNo = incident.incidentNo;
+    const hash = hashIncidentState(incidentVersionState(incident));
+
+    const matching = await db
+        .selectFrom('incident_version')
+        .selectAll()
+        .where('incident_no', '=', incidentNo)
+        .where('hash', '=', hash)
+        .executeTakeFirst();
+
+    if (matching != null) {
+        logger.debug(`No need to update incident ${incidentNo}, already exists with hash ${hash}`);
+        return;
+    }
+
+    logger.info(
+        `Incident ${incidentNo} state changed. Deactivating old version and inserting new one.`,
+    );
+    await db
+        .updateTable('incident_version')
+        .set({ removed_at: updateDate.toISOString() })
+        .where('incident_no', '=', incidentNo)
+        .where('removed_at', 'is', null)
+        .execute();
+
+    await insertIncidentVersion(incidentNo, updateDate, incident);
+};
+
+const insertIncidentVersion = async (incidentNo: number, created: Date, incident: Incident) => {
+    const state = incidentVersionState(incident);
+    await db
+        .insertInto('incident_version')
+        .values({
+            incident_no: incidentNo,
+            hash: hashIncidentState(state),
+            name: state.name,
+            location: state.location,
+            incident_type: state.incident_type,
+            category1: state.category1,
+            category2: state.category2,
+            status: state.status,
+            size: state.size,
+            resource_count: state.resource_count,
+            created_at: created.toISOString(),
+        })
+        .execute();
+};
