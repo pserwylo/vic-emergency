@@ -67,9 +67,9 @@ const unionGroup = (polys: MultiPoly[], indices: number[]): MultiPoly => {
 };
 
 /**
- * Merge a group of features into one. A single feature is returned as-is; a group keeps the
- * largest member's properties and the newest `changedAt`, and falls back to the originals if the
- * union fails or produces nothing usable.
+ * Merge a group of features into one. A single feature is returned as-is; a merged group takes the
+ * largest member's properties — including its `changedAt`, so a small freshly-changed sliver cannot
+ * recolour a large, older region. Falls back to the originals if the union fails.
  */
 const appendMerged = (
     out: Feature[],
@@ -90,18 +90,10 @@ const appendMerged = (
         indices.forEach((index) => out.push(features[index]));
         return;
     }
-    const changedAts = indices
-        .map((index) => features[index].properties?.['changedAt'])
-        .filter((value): value is string => typeof value === 'string')
-        .sort();
-    const changedAt = changedAts[changedAts.length - 1];
     out.push({
         type: 'Feature',
         id: features[representative].id,
-        properties: {
-            ...features[representative].properties,
-            ...(changedAt != null ? { changedAt } : {}),
-        },
+        properties: { ...features[representative].properties },
         geometry: { type: 'MultiPolygon', coordinates: geometry as unknown as Position[][][] },
     });
 };
