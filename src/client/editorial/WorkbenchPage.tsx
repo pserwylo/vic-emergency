@@ -31,6 +31,7 @@ import {
     fetchFireGeojson,
     fetchFireMembers,
     fetchFires,
+    memberAuthoredAt,
     postFireMembers,
     postFireName,
     postFireStatus,
@@ -61,7 +62,7 @@ export function WorkbenchPage() {
         Promise.all([fetchFire(slug), fetchFireGeojson(slug), fetchFireMembers(slug)])
             .then(([detail, geojson, memberRows]) => {
                 const sorted = [...memberRows].sort(
-                    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+                    (a, b) => Date.parse(memberAuthoredAt(a)) - Date.parse(memberAuthoredAt(b)),
                 );
                 setFire(detail);
                 setCollection(geojson);
@@ -69,7 +70,9 @@ export function WorkbenchPage() {
                 setName(detail.public_name ?? '');
                 setAliases(detail.names.filter((n) => n.source === 'editor').map((n) => n.text));
                 setCursor(
-                    sorted.length > 0 ? Date.parse(sorted[sorted.length - 1].created_at) : null,
+                    sorted.length > 0
+                        ? Date.parse(memberAuthoredAt(sorted[sorted.length - 1]))
+                        : null,
                 );
             })
             .catch(() => setFire(null));
@@ -329,7 +332,7 @@ export function WorkbenchPage() {
                                     label={
                                         <Typography variant="caption">
                                             {m.location ?? 'Unnamed'} —{' '}
-                                            {formatDate(Date.parse(m.created_at))}
+                                            {formatDate(Date.parse(memberAuthoredAt(m)))}
                                         </Typography>
                                     }
                                 />

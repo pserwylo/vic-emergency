@@ -67,9 +67,15 @@ export type PressReference = {
 export type FireMember = {
     feature_id: string;
     location: string | null;
+    authored_at: string | null;
     created_at: string;
     removed_at: string | null;
 };
+
+/** When a member was authored upstream, falling back to when we captured it. */
+export const memberAuthoredAt = (member: Pick<FireMember, 'authored_at' | 'created_at'>): string =>
+    member.authored_at ?? member.created_at;
+
 export type FireDetail = FireListItem & {
     names: FireName[];
     events: FireEvent[];

@@ -7,6 +7,7 @@ import { MapView } from '../components/MapView';
 import { BURN_STYLE } from '../components/fireStyle';
 import { useFireSnapshot } from '../components/useFireSnapshot';
 import { fetchFire, fetchFireGeojson, fetchFireMembers } from '../lib/api';
+import { memberAuthoredAt } from '../lib/api';
 import type { FireDetail, FireMember } from '../lib/api';
 import type { BBox } from '../lib/url';
 import { parseShareState, serializeShareState } from '../lib/url';
@@ -75,14 +76,14 @@ export function FirePage() {
         Promise.all([fetchFire(slug), fetchFireGeojson(slug), fetchFireMembers(slug)])
             .then(([detail, geojson, memberRows]) => {
                 const sorted = [...memberRows].sort(
-                    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+                    (a, b) => Date.parse(memberAuthoredAt(a)) - Date.parse(memberAuthoredAt(b)),
                 );
                 setFire(detail);
                 setCollection(geojson);
                 setMembers(sorted);
-                const first = sorted.length > 0 ? Date.parse(sorted[0].created_at) : 0;
+                const first = sorted.length > 0 ? Date.parse(memberAuthoredAt(sorted[0])) : 0;
                 const last =
-                    sorted.length > 0 ? Date.parse(sorted[sorted.length - 1].created_at) : 0;
+                    sorted.length > 0 ? Date.parse(memberAuthoredAt(sorted[sorted.length - 1])) : 0;
                 const start =
                     initial?.time != null
                         ? clamp(initial.time, first, last)

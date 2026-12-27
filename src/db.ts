@@ -135,6 +135,35 @@ export const deactivateRemovedFeatures = async (
     return deactivatedFeatureIds;
 };
 
+/**
+ * The upstream feed stamps each feature with the time it authored the polygon. We store that
+ * separately from our capture time so a polygon carried in by a later import keeps its real date.
+ */
+const authoredAtOf = (feature: Feature<Geometry, EmergencyVicProperties>): string | null => {
+    const parsed = new Date(feature.properties.created);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+};
+
+/** Rows imported before provenance was captured have no `authored_at`; fill it in when we see them. */
+const maybeBackfillAuthoredAt = async (
+    existing: FeatureDTO,
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+) => {
+    if (existing.authored_at != null) {
+        return;
+    }
+    const authoredAt = authoredAtOf(featureGeoJson);
+    if (authoredAt == null) {
+        return;
+    }
+    logger.info(`Backfilling authored_at for feature ${featureGeoJson.properties.id}.`);
+    await db
+        .updateTable('feature')
+        .set({ authored_at: authoredAt })
+        .where('id', '=', featureGeoJson.properties.id)
+        .execute();
+};
+
 export const upsertFeature = async (
     featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
     updateDate: Date,
@@ -146,7 +175,7 @@ export const upsertFeature = async (
     if (feature === undefined) {
         await insertNewFeature(featureGeoJson, updateDate);
     } else if (feature.removed_at != null) {
-        await reactivateFeature(featureGeoJson, updateDate);
+        await reactivateFeature(feature, featureGeoJson, updateDate);
     } else {
         await updateExistingFeature(feature, featureGeoJson, updateDate);
     }
@@ -173,6 +202,8 @@ const updateExistingFeature = async (
             .execute();
     }
 
+    await maybeBackfillAuthoredAt(existingFeature, featureGeoJson);
+
     const geometryHash = hashGeometry(featureGeoJson.geometry);
     const matchingGeometry = await findGeometryByFeatureAndHash(id, geometryHash);
 
@@ -195,6 +226,7 @@ const updateExistingFeature = async (
  * the new one. Mirrors `upsertIncident`'s reactivation behaviour.
  */
 const reactivateFeature = async (
+    existingFeature: FeatureDTO,
     featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
     updateDate: Date,
 ) => {
@@ -211,6 +243,8 @@ const reactivateFeature = async (
         })
         .where('id', '=', id)
         .execute();
+
+    await maybeBackfillAuthoredAt(existingFeature, featureGeoJson);
 
     const geometryHash = hashGeometry(featureGeoJson.geometry);
     const matchingGeometry = await findGeometryByFeatureAndHash(id, geometryHash);
@@ -246,6 +280,7 @@ const insertNewFeature = async (
         .values({
             id,
             location: featureGeoJson.properties.location,
+            authored_at: authoredAtOf(featureGeoJson),
             created_at: updatedDate.toISOString(),
             updated_at: updatedDate.toISOString(),
         })
@@ -289,6 +324,7 @@ const insertGeometry = async (featureId: string, created: Date, geometry: Geomet
 type FeatureDTO = {
     id: string;
     location: string | null;
+    authored_at: string | null;
     created_at: string;
     updated_at: string;
     removed_at: string | null;

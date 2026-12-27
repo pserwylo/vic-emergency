@@ -11,6 +11,7 @@ export type Generated<T> =
         : ColumnType<T, T | undefined, T>;
 
 export interface Feature {
+    authored_at: string | null;
     created_at: string;
     id: string;
     location: string | null;

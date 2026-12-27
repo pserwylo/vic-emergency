@@ -34,6 +34,7 @@ export type FireNameRow = { text: string; source: string };
 export type FireMemberRow = {
     feature_id: string;
     location: string | null;
+    authored_at: string | null;
     created_at: string;
     removed_at: string | null;
 };
@@ -69,7 +70,13 @@ export const loadSnapshots = async (): Promise<Snapshot[]> => {
     const rows = await db
         .selectFrom('feature')
         .innerJoin('geometry', 'feature.id', 'geometry.feature_id')
-        .select(['feature.id', 'feature.location', 'feature.created_at', 'geometry.geometry'])
+        .select([
+            'feature.id',
+            'feature.location',
+            'feature.authored_at',
+            'feature.created_at',
+            'geometry.geometry',
+        ])
         .execute();
 
     const snapshots: Snapshot[] = [];
@@ -81,7 +88,7 @@ export const loadSnapshots = async (): Promise<Snapshot[]> => {
         snapshots.push({
             featureId: row.id,
             location: row.location ?? 'Unnamed Fire',
-            createdAt: Date.parse(row.created_at),
+            createdAt: Date.parse(row.authored_at ?? row.created_at),
             metrics,
         });
     }
@@ -265,6 +272,7 @@ export const getFireMembers = async (fireId: string): Promise<FireMemberRow[]> =
         .select([
             'feature.id as feature_id',
             'feature.location',
+            'feature.authored_at',
             'feature.created_at',
             'feature.removed_at',
         ])
@@ -319,7 +327,13 @@ const loadSnapshotsForFire = async (fireId: string): Promise<Snapshot[]> => {
         .selectFrom('fire_member')
         .innerJoin('feature', 'feature.id', 'fire_member.feature_id')
         .innerJoin('geometry', 'geometry.feature_id', 'feature.id')
-        .select(['feature.id', 'feature.location', 'feature.created_at', 'geometry.geometry'])
+        .select([
+            'feature.id',
+            'feature.location',
+            'feature.authored_at',
+            'feature.created_at',
+            'geometry.geometry',
+        ])
         .where('fire_member.fire_id', '=', fireId)
         .execute();
 
@@ -332,7 +346,7 @@ const loadSnapshotsForFire = async (fireId: string): Promise<Snapshot[]> => {
         snapshots.push({
             featureId: row.id,
             location: row.location ?? 'Unnamed Fire',
-            createdAt: Date.parse(row.created_at),
+            createdAt: Date.parse(row.authored_at ?? row.created_at),
             metrics,
         });
     }

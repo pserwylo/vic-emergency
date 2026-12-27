@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type { FireMember } from '../lib/api';
+import { memberAuthoredAt } from '../lib/api';
 import { unionAllFeatures } from '../lib/union';
 
 type FireProperties = { featureId?: string; changedAt?: string };
@@ -47,7 +48,7 @@ function bboxArea(geometry: Geometry | null): number | null {
 /**
  * Time points that hold data (distinct — a fire can emit several members at once), plus the
  * union of member geometries visible at the cursor. A member is visible while its
- * `[created_at, removed_at)` window contains the cursor; on top of that we carry the fire's
+ * `[authored_at, removed_at)` window contains the cursor; on top of that we carry the fire's
  * last substantial footprint forward, so a transient feed gap does not collapse the fire to a
  * stray fragment.
  */
@@ -57,7 +58,7 @@ export function useFireSnapshot(
     cursor: number | null,
 ) {
     const times = useMemo(() => {
-        const unique = new Set(members.map((member) => Date.parse(member.created_at)));
+        const unique = new Set(members.map((member) => Date.parse(memberAuthoredAt(member))));
         return [...unique].sort((a, b) => a - b);
     }, [members]);
 
@@ -86,7 +87,7 @@ export function useFireSnapshot(
         let footprint: string | null = null;
         let footprintAt = -Infinity;
         for (const member of members) {
-            const created = Date.parse(member.created_at);
+            const created = Date.parse(memberAuthoredAt(member));
             if (created > cursor) {
                 continue;
             }
