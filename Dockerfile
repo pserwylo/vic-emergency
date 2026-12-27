@@ -24,6 +24,8 @@ FROM node:24-alpine3.23 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
+LABEL org.opencontainers.image.source="https://github.com/pserwylo/vic-emergency"
+
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/dist/client ./dist/client
