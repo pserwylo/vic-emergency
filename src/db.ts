@@ -78,7 +78,13 @@ export const fetchGeoJson = async (date: Date) => {
                 ]),
             ]),
         )
-        .select(['feature.id', 'feature.location', 'geometry.geometry', 'geometry.created_at']);
+        .select([
+            'feature.id',
+            'feature.location',
+            'feature.authored_at',
+            'geometry.geometry',
+            'geometry.created_at',
+        ]);
 
     return await query.execute();
 };
