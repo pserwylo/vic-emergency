@@ -75,12 +75,6 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
-.time-card__caption {
-    margin-top: 0.1rem;
-    font-size: 0.68rem;
-    opacity: 0.75;
-}
-
 .timeline {
     border-top: 1px solid #d0d0d0;
     background: #ffffff;

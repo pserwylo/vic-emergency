@@ -4,6 +4,7 @@ import type { FeatureCollection, Geometry } from 'geojson';
 import { Gauge, Pause, Play, Repeat } from 'lucide-react';
 import { FireSlider } from '../components/FireSlider';
 import { MapView } from '../components/MapView';
+import { TimeCard } from '../components/TimeCard';
 import { useFireSnapshot } from '../components/useFireSnapshot';
 import { fetchFire, fetchFireGeojson, fetchFireMembers } from '../lib/api';
 import { memberAuthoredAt } from '../lib/api';
@@ -183,6 +184,10 @@ export function FirePage() {
     }
 
     const displayName = fire.public_name ?? fire.official_name ?? fire.names[0]?.text ?? fire.slug;
+    const centre =
+        bounds != null
+            ? { lat: (bounds[1] + bounds[3]) / 2, lng: (bounds[0] + bounds[2]) / 2 }
+            : { lat: -37.0, lng: 144.2 };
 
     return (
         <div className="fire-page">
@@ -221,6 +226,7 @@ export function FirePage() {
                         initialBounds={bounds}
                         onBoundsChange={noop}
                     />
+                    <TimeCard time={cursor} lat={centre.lat} lng={centre.lng} />
                 </div>
 
                 <aside className="fire-page__side">

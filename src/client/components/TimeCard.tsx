@@ -1,4 +1,4 @@
-import { DAY, MINUTE, clamp, formatFull, formatTime } from '../lib/time';
+import { DAY, MINUTE, clamp, formatFull } from '../lib/time';
 import { sunTimes } from '../lib/solar';
 
 /** Half-width of the dawn/dusk blend window on either side of sunrise/sunset. */
@@ -68,7 +68,7 @@ function daynessAt(time: number, lat: number, lng: number): number {
 const TICKS = Array.from({ length: 12 }, (_, index) => index * 30);
 
 export function TimeCard({ time, lat, lng }: { time: number; lat: number; lng: number }) {
-    const { phase, progress, rise, set } = phaseAt(time, lat, lng);
+    const { phase, progress } = phaseAt(time, lat, lng);
     const night = 1 - daynessAt(time, lat, lng);
 
     const cardBg = mix([255, 255, 255], [21, 26, 38], night);
@@ -82,7 +82,6 @@ export function TimeCard({ time, lat, lng }: { time: number; lat: number; lng: n
     const hours = (date.getHours() % 12) + minutes / 60;
     const hourAngle = hours * 30;
     const minuteAngle = minutes * 6;
-    const secondAngle = seconds * 6;
 
     const bodyAngle = (180 - progress * 180) * (Math.PI / 180);
     const bodyX = ARCH_RADIUS * Math.cos(bodyAngle);
@@ -151,21 +150,10 @@ export function TimeCard({ time, lat, lng }: { time: number; lat: number; lng: n
                     strokeWidth={2.75}
                     strokeLinecap="round"
                 />
-                <line
-                    transform={`rotate(${secondAngle})`}
-                    y1={8}
-                    y2={-52}
-                    stroke="#d3432a"
-                    strokeWidth={1.25}
-                    strokeLinecap="round"
-                />
                 <circle cx={CLOCK_CENTRE} cy={CLOCK_CENTRE} r={3} fill={cardFg} />
             </svg>
 
             <div className="time-card__readout">{formatFull(time)}</div>
-            <div className="time-card__caption">
-                {phase === 'day' ? 'Sun' : 'Moon'} rises {formatTime(rise)} · sets {formatTime(set)}
-            </div>
         </div>
     );
 }
