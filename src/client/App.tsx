@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureCollection } from 'geojson';
 import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
+import { TimeCard } from './components/TimeCard';
 import { fetchChanges, fetchFeatureCollection, fetchTimepoints } from './lib/api';
 import { unionOverlappingFeatures } from './lib/union';
 import { MIN_SPAN, SPEEDS, clamp, resolveTimepoint } from './lib/time';
@@ -244,15 +245,23 @@ export function App() {
         return <div className="app-message">Loading…</div>;
     }
 
+    const centre =
+        bounds != null
+            ? { lat: (bounds[1] + bounds[3]) / 2, lng: (bounds[0] + bounds[2]) / 2 }
+            : { lat: -37.0, lng: 144.2 };
+
     return (
         <div className="app">
-            <MapView
-                collection={renderCollection}
-                highlights={highlights}
-                selectedTime={selectedTime}
-                initialBounds={initial?.bbox ?? null}
-                onBoundsChange={handleBoundsChange}
-            />
+            <div className="app__map">
+                <MapView
+                    collection={renderCollection}
+                    highlights={highlights}
+                    selectedTime={selectedTime}
+                    initialBounds={initial?.bbox ?? null}
+                    onBoundsChange={handleBoundsChange}
+                />
+                <TimeCard time={selectedTime} lat={centre.lat} lng={centre.lng} />
+            </div>
             <Timeline
                 timepoints={timepoints}
                 selectedTime={selectedTime}

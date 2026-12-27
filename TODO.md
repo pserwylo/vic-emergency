@@ -1,20 +1,13 @@
 # Priority features
 
-## Better time slider
+## Better time display
 
-Right now, we just append a new box every time we get a new data point. But over winter, we get months on end with no updates,
-and then in a large fire on a hot day, we get several fire boundary updates every hour.
-
-The long term soution here is a slider which:
- * The user can see clumps of activity when there is quick updates.
- * Can see the absence of information when there are months with no date (e.g. by showing just an empty x axis)
- * Can see date boundaries (at least years, but perhaps months too) and they should not be overbearing.
- * Can zoom into a specific section (e.g. like the timeline on the Chrome network panel, or something similar, or even something else novel if it offers a good ability to narrow down / drill down / etc).
-
-Crucially, now that we have an x axis which has a scale aligned with time, instead of a scale aligned with "how many data points we received new data", we can now implement a proper "Play" button and a "Speed" setting.
- * Before, playing stepped over squares at a consistent rate, but that doesn't tell you how fast fires spread.
- * NOw, we should have "play" move a cursor over the X axis at a consistent rate of time.
- * Speed settings should be toggleable, but all quite faster than realtime (e.g. the slowest should be 1 hour every second).
+In addition to whatever time we show for the time slider, we should show something a little more prominent as a card in the corner of the map.
+Specifically, it should be an analog clock which spins, so you can really get a sense of time.
+In an arch over the top of the analog clock, we should also have the sun or moon moving from left (9 on the clock) up to 12 on the clock, then across to 3 on the clock.
+After the moon moves from moonrise to moon set, then the sun appears on the left and moves through sunrise, noon, then sunset, before returning to the moon.
+May as well lookup an equation to calculate sunrise for each day of the year so we can show a truthful indication of night and day. 
+Finally, the card should switch to dark mode when it is night time and light mode when it is day time, with a transition between dusk/dawn. the rest of the app should remain in the same theme so as to not completely bamboozle the user with fast changing theme colours.
 
 ## Sharing a link to a fire
 
