@@ -146,7 +146,7 @@ export const upsertFeature = async (
     if (feature === undefined) {
         await insertNewFeature(featureGeoJson, updateDate);
     } else if (feature.removed_at != null) {
-        logger.warn(`Feature ${id} already in DB, but has been removed.`);
+        await reactivateFeature(featureGeoJson, updateDate);
     } else {
         await updateExistingFeature(feature, featureGeoJson, updateDate);
     }
@@ -185,6 +185,52 @@ const updateExistingFeature = async (
         await deactivateGeometryForFeature(id, updateDate);
 
         logger.info(`Inserting new geometry for feature ${id} (after deactivating old geometry).`);
+        await insertGeometry(id, updateDate, featureGeoJson.geometry);
+    }
+};
+
+/**
+ * A feature that had been marked removed has reappeared in the feed (e.g. a transient feed
+ * omission, or an incident resuming). Reactivate it, reviving the matching geometry or inserting
+ * the new one. Mirrors `upsertIncident`'s reactivation behaviour.
+ */
+const reactivateFeature = async (
+    featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
+    updateDate: Date,
+) => {
+    const id = featureGeoJson.properties.id;
+    const iso = updateDate.toISOString();
+    logger.info(`Feature ${id} reappeared after removal. Reactivating.`);
+
+    await db
+        .updateTable('feature')
+        .set({
+            removed_at: null,
+            updated_at: iso,
+            location: featureGeoJson.properties.location,
+        })
+        .where('id', '=', id)
+        .execute();
+
+    const geometryHash = hashGeometry(featureGeoJson.geometry);
+    const matchingGeometry = await findGeometryByFeatureAndHash(id, geometryHash);
+
+    if (matchingGeometry != null) {
+        logger.debug(`Reactivating existing geometry for feature ${id} (hash ${geometryHash}).`);
+        await db
+            .updateTable('geometry')
+            .set({ removed_at: null })
+            .where('feature_id', '=', id)
+            .where('hash', '=', geometryHash)
+            .execute();
+    } else {
+        const activeGeometry = await findActiveGeometryByFeature(id);
+        if (activeGeometry.length > 0) {
+            await updateGeometryDeactivate(
+                activeGeometry.map((geometry) => geometry.hash),
+                updateDate,
+            );
+        }
         await insertGeometry(id, updateDate, featureGeoJson.geometry);
     }
 };

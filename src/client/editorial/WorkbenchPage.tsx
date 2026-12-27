@@ -31,6 +31,7 @@ import {
     fetchFireGeojson,
     fetchFireMembers,
     fetchFires,
+    postFireMembers,
     postFireName,
     postFireStatus,
     postMerge,
@@ -132,6 +133,17 @@ export function WorkbenchPage() {
         const result = await postSplit(slug, [...selected]);
         setSelected(new Set());
         setToast(`Split into new fire (${result.id ?? 'ok'})`);
+        load();
+    };
+
+    const doExclude = async () => {
+        if (selected.size === 0) {
+            return;
+        }
+        const count = selected.size;
+        await postFireMembers(slug, [], [...selected]);
+        setSelected(new Set());
+        setToast(`Excluded ${count} member${count === 1 ? '' : 's'}`);
         load();
     };
 
@@ -252,6 +264,15 @@ export function WorkbenchPage() {
                         onClick={doSplit}
                     >
                         Split selected ({selected.size})
+                    </Button>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        color="warning"
+                        disabled={selected.size === 0}
+                        onClick={doExclude}
+                    >
+                        Exclude selected ({selected.size})
                     </Button>
                 </Stack>
 

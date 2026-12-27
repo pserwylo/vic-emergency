@@ -115,15 +115,16 @@ export const centroidDistanceKm = (a: GeometryMetrics, b: GeometryMetrics): numb
     return Math.hypot(dx, dy);
 };
 
+/** Union bounding box of a list of metrics; the centroid is averaged from the inputs. */
 export const bboxOfList = (metrics: GeometryMetrics[]): GeometryMetrics => {
-    return metrics.reduce<GeometryMetrics>(
+    const box = metrics.reduce<GeometryMetrics>(
         (acc, m) => ({
             minLng: Math.min(acc.minLng, m.minLng),
             maxLng: Math.max(acc.maxLng, m.maxLng),
             minLat: Math.min(acc.minLat, m.minLat),
             maxLat: Math.max(acc.maxLat, m.maxLat),
-            centroidLng: acc.centroidLng,
-            centroidLat: acc.centroidLat,
+            centroidLng: 0,
+            centroidLat: 0,
             areaKm2: 0,
         }),
         {
@@ -136,4 +137,9 @@ export const bboxOfList = (metrics: GeometryMetrics[]): GeometryMetrics => {
             areaKm2: 0,
         },
     );
+    if (metrics.length > 0) {
+        box.centroidLng = metrics.reduce((sum, m) => sum + m.centroidLng, 0) / metrics.length;
+        box.centroidLat = metrics.reduce((sum, m) => sum + m.centroidLat, 0) / metrics.length;
+    }
+    return box;
 };

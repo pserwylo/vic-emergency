@@ -3,6 +3,7 @@ import type { FeatureCollection } from 'geojson';
 import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
 import { fetchChanges, fetchFeatureCollection, fetchTimepoints } from './lib/api';
+import { unionOverlappingFeatures } from './lib/union';
 import { MIN_SPAN, SPEEDS, clamp, resolveTimepoint } from './lib/time';
 import type { BBox } from './lib/url';
 import { parseShareState, serializeShareState } from './lib/url';
@@ -229,6 +230,12 @@ export function App() {
         setBounds(next);
     }, []);
 
+    // Merge overlapping same-time geometries so the translucent black fill does not stack.
+    const renderCollection = useMemo(
+        () => (collection == null ? null : unionOverlappingFeatures(collection)),
+        [collection],
+    );
+
     if (error) {
         return <div className="app-message app-message--error">Could not load data: {error}</div>;
     }
@@ -240,7 +247,7 @@ export function App() {
     return (
         <div className="app">
             <MapView
-                collection={collection}
+                collection={renderCollection}
                 highlights={highlights}
                 selectedTime={selectedTime}
                 initialBounds={initial?.bbox ?? null}

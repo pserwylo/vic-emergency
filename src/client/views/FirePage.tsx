@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { FeatureCollection } from 'geojson';
+import type { FeatureCollection, Geometry } from 'geojson';
 import { Gauge, Pause, Play, Repeat } from 'lucide-react';
 import { FireSlider } from '../components/FireSlider';
 import { MapView } from '../components/MapView';
@@ -32,11 +32,18 @@ const computeBounds = (collection: FeatureCollection): BBox | null => {
         }
         value.forEach(walk);
     };
-    for (const feature of collection.features) {
-        const geometry = feature.geometry as { coordinates?: unknown } | null;
-        if (geometry?.coordinates != null) {
-            walk(geometry.coordinates);
+    const walkGeometry = (geometry: Geometry | null | undefined): void => {
+        if (geometry == null) {
+            return;
         }
+        if (geometry.type === 'GeometryCollection') {
+            geometry.geometries.forEach(walkGeometry);
+            return;
+        }
+        walk((geometry as { coordinates?: unknown }).coordinates);
+    };
+    for (const feature of collection.features) {
+        walkGeometry(feature.geometry);
     }
     if (!Number.isFinite(minLng)) {
         return null;
