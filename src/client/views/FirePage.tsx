@@ -1,25 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import type { FeatureCollection } from 'geojson';
 import { Gauge, Pause, Play, Repeat } from 'lucide-react';
+import { FireSlider } from '../components/FireSlider';
 import { MapView } from '../components/MapView';
+import { BURN_STYLE } from '../components/fireStyle';
+import { useFireSnapshot } from '../components/useFireSnapshot';
 import { fetchFire, fetchFireGeojson, fetchFireMembers } from '../lib/api';
 import type { FireDetail, FireMember } from '../lib/api';
 import type { BBox } from '../lib/url';
 import { parseShareState, serializeShareState } from '../lib/url';
-import { MIN_SPAN, SPEEDS, clamp, formatFull } from '../lib/time';
+import { MIN_SPAN, SPEEDS, clamp } from '../lib/time';
 
 const noop = () => undefined;
-
-/** Red edge marks the active fire edge; translucent black is the burnt (blacked-out) area. */
-const BURN_STYLE = {
-    color: '#e02020',
-    weight: 2,
-    fillColor: '#000000',
-    fillOpacity: 0.3,
-};
-
-type FireProperties = { featureId?: string; changedAt?: string };
 
 const computeBounds = (collection: FeatureCollection): BBox | null => {
     let minLng = Infinity;
@@ -108,7 +101,7 @@ export function FirePage() {
             .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     }, [slug, initial]);
 
-    const times = useMemo(() => members.map((m) => Date.parse(m.created_at)), [members]);
+    const { times, snapshot } = useFireSnapshot(collection, members, cursor);
     const first = times[0] ?? 0;
     const last = times[times.length - 1] ?? 0;
     const span = Math.max(last - first, MIN_SPAN);
@@ -116,42 +109,6 @@ export function FirePage() {
     const bounds = useMemo(
         () => (collection == null ? null : computeBounds(collection)),
         [collection],
-    );
-
-    // The snapshot shown is the latest one at or before the time cursor.
-    const currentMember = useMemo(() => {
-        if (cursor == null || members.length === 0) {
-            return null;
-        }
-        let best: FireMember | null = null;
-        for (const member of members) {
-            if (Date.parse(member.created_at) <= cursor) {
-                best = member;
-            } else {
-                break;
-            }
-        }
-        return best ?? members[0];
-    }, [members, cursor]);
-
-    const currentFeature = useMemo<Feature<Geometry, FireProperties> | null>(() => {
-        if (collection == null || currentMember == null) {
-            return null;
-        }
-        const feature = collection.features.find(
-            (candidate) =>
-                (candidate.properties as FireProperties | null)?.featureId ===
-                currentMember.feature_id,
-        );
-        return (feature as Feature<Geometry, FireProperties> | undefined) ?? null;
-    }, [collection, currentMember]);
-
-    const singleCollection = useMemo<FeatureCollection>(
-        () => ({
-            type: 'FeatureCollection',
-            features: currentFeature == null ? [] : [currentFeature],
-        }),
-        [currentFeature],
     );
 
     // Playback advances along map-time, not snapshot count. Gaps simply hold the last snapshot.
@@ -219,7 +176,6 @@ export function FirePage() {
     }
 
     const displayName = fire.public_name ?? fire.official_name ?? fire.names[0]?.text ?? fire.slug;
-    const step = Math.max(1, Math.round(span / 2000));
 
     return (
         <div className="fire-page">
@@ -252,7 +208,7 @@ export function FirePage() {
             <div className="fire-page__body">
                 <div className="fire-page__map">
                     <MapView
-                        collection={singleCollection}
+                        collection={snapshot}
                         highlights={null}
                         selectedTime={cursor}
                         initialBounds={bounds}
@@ -302,30 +258,14 @@ export function FirePage() {
                         </label>
                     </div>
 
-                    <div className="fire-page__track">
-                        <div className="fire-page__ticks">
-                            {times.map((time, index) => (
-                                <span
-                                    key={`${time}-${index}`}
-                                    className="fire-page__tick"
-                                    style={{ left: `${((time - first) / span) * 100}%` }}
-                                />
-                            ))}
-                        </div>
-                        <input
-                            type="range"
-                            className="fire-page__range"
-                            min={first}
-                            max={last}
-                            step={step}
-                            value={cursor}
-                            onChange={(event) => {
-                                setPlaying(false);
-                                setCursor(Number(event.target.value));
-                            }}
-                        />
-                        <span className="fire-page__readout">{formatFull(cursor)}</span>
-                    </div>
+                    <FireSlider
+                        times={times}
+                        value={cursor}
+                        onChange={(time) => {
+                            setPlaying(false);
+                            setCursor(time);
+                        }}
+                    />
 
                     {fire.names.length > 0 && (
                         <section>

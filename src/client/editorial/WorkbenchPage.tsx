@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { FeatureCollection } from 'geojson';
 import Autocomplete from '@mui/material/Autocomplete';
@@ -21,8 +21,11 @@ import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { FireSlider } from '../components/FireSlider';
 import { MapView } from '../components/MapView';
-import { formatDate } from '../lib/time';
+import { BURN_STYLE } from '../components/fireStyle';
+import { useFireSnapshot } from '../components/useFireSnapshot';
+import { clamp, formatDate, resolveTimepoint } from '../lib/time';
 import {
     fetchFire,
     fetchFireGeojson,
@@ -45,7 +48,7 @@ export function WorkbenchPage() {
     const [members, setMembers] = useState<FireMember[]>([]);
     const [collection, setCollection] = useState<FeatureCollection | null>(null);
     const [otherFires, setOtherFires] = useState<FireListItem[]>([]);
-    const [index, setIndex] = useState(0);
+    const [cursor, setCursor] = useState<number | null>(null);
     const [name, setName] = useState('');
     const [aliases, setAliases] = useState<string[]>([]);
     const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -56,12 +59,17 @@ export function WorkbenchPage() {
     const load = useCallback(() => {
         Promise.all([fetchFire(slug), fetchFireGeojson(slug), fetchFireMembers(slug)])
             .then(([detail, geojson, memberRows]) => {
+                const sorted = [...memberRows].sort(
+                    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+                );
                 setFire(detail);
                 setCollection(geojson);
-                setMembers(memberRows);
+                setMembers(sorted);
                 setName(detail.public_name ?? '');
                 setAliases(detail.names.filter((n) => n.source === 'editor').map((n) => n.text));
-                setIndex(Math.max(0, memberRows.length - 1));
+                setCursor(
+                    sorted.length > 0 ? Date.parse(sorted[sorted.length - 1].created_at) : null,
+                );
             })
             .catch(() => setFire(null));
     }, [slug]);
@@ -76,29 +84,19 @@ export function WorkbenchPage() {
             .catch(() => setOtherFires([]));
     }, []);
 
-    const times = useMemo(
-        () => members.map((m) => Date.parse(m.created_at)).sort((a, b) => a - b),
-        [members],
-    );
-    const selectedTime = times[index] ?? 0;
+    const { times, snapshot } = useFireSnapshot(collection, members, cursor);
 
-    const filtered = useMemo<FeatureCollection | null>(() => {
-        if (collection == null) {
-            return null;
-        }
-        return {
-            type: 'FeatureCollection',
-            features: collection.features.filter((feature) => {
-                const changedAt = (feature.properties as { changedAt?: string } | null)?.changedAt;
-                const time = changedAt == null ? NaN : Date.parse(changedAt);
-                return Number.isNaN(time) || time <= selectedTime;
-            }),
-        };
-    }, [collection, selectedTime]);
-
-    if (fire == null) {
+    if (fire == null || cursor == null) {
         return <Box sx={{ p: 3 }}>Loading fire…</Box>;
     }
+
+    const currentIndex = times.length === 0 ? 0 : times.indexOf(resolveTimepoint(times, cursor));
+    const stepTo = (delta: number) => {
+        if (times.length === 0) {
+            return;
+        }
+        setCursor(times[clamp(currentIndex + delta, 0, times.length - 1)]);
+    };
 
     const saveName = async () => {
         if (name.trim().length === 0) {
@@ -157,15 +155,14 @@ export function WorkbenchPage() {
                     '& .map': { position: 'absolute', inset: 0 },
                 }}
             >
-                {filtered != null && (
-                    <MapView
-                        collection={filtered}
-                        highlights={null}
-                        selectedTime={selectedTime}
-                        initialBounds={null}
-                        onBoundsChange={noop}
-                    />
-                )}
+                <MapView
+                    collection={snapshot}
+                    highlights={null}
+                    selectedTime={cursor}
+                    initialBounds={null}
+                    onBoundsChange={noop}
+                    featureStyle={BURN_STYLE}
+                />
             </Box>
 
             <Paper
@@ -260,15 +257,25 @@ export function WorkbenchPage() {
 
                 <Box>
                     <Typography variant="subtitle2">Timeline</Typography>
-                    <Typography variant="caption">{formatDate(selectedTime)}</Typography>
-                    <input
-                        type="range"
-                        style={{ width: '100%' }}
-                        min={0}
-                        max={Math.max(0, times.length - 1)}
-                        value={index}
-                        onChange={(e) => setIndex(Number(e.target.value))}
-                    />
+                    <Stack direction="row" spacing={1} sx={{ my: 1 }}>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            disabled={currentIndex === 0}
+                            onClick={() => stepTo(-1)}
+                        >
+                            ◀ Prev
+                        </Button>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            disabled={currentIndex >= times.length - 1}
+                            onClick={() => stepTo(1)}
+                        >
+                            Next ▶
+                        </Button>
+                    </Stack>
+                    <FireSlider times={times} value={cursor} onChange={setCursor} />
                 </Box>
 
                 <Box>
