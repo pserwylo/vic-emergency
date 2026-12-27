@@ -236,6 +236,8 @@ body {
 }
 
 .fire-page__readout {
+    display: block;
+    margin-top: 0.35rem;
     font-size: 0.85rem;
     color: #333;
 }

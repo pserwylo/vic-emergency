@@ -300,7 +300,6 @@ export function FirePage() {
                                 ))}
                             </select>
                         </label>
-                        <span className="fire-page__readout">{formatFull(cursor)}</span>
                     </div>
 
                     <div className="fire-page__track">
@@ -325,6 +324,7 @@ export function FirePage() {
                                 setCursor(Number(event.target.value));
                             }}
                         />
+                        <span className="fire-page__readout">{formatFull(cursor)}</span>
                     </div>
 
                     {fire.names.length > 0 && (
