@@ -69,14 +69,15 @@ See `docs/editorial-plan.md` for the design.
 ## Deployment
 
 The container image includes the backend _and_ the built static frontend; the server serves both
-on a single port.
+on a single port. Pushing a `v*` tag publishes it to GHCR via `.github/workflows/docker-publish.yml`.
 
 ```bash
-docker build -t vic-emergency .
-docker run -p 3000:3000 -v "$PWD/data.sqlite:/app/data.sqlite" vic-emergency
+docker pull ghcr.io/pserwylo/vic-emergency:1.2.3
+docker run -p 3000:3000 -v "$PWD/data.sqlite:/app/data.sqlite" ghcr.io/pserwylo/vic-emergency:1.2.3
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. To build locally instead, use `docker build -t vic-emergency .`.
 
-The image runs `npm run client:build` at build time and `npm run server:start` at runtime. Mounting
-`data.sqlite` keeps the collected history across container restarts; omit the mount to start fresh.
+The image builds the frontend and compiles the server at build time, then applies any pending
+database migrations before serving. Mounting `data.sqlite` keeps the collected history across
+container restarts; omit the mount to start fresh.
