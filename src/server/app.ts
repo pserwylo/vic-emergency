@@ -117,7 +117,7 @@ app.get('/api/fires/:slug/geojson', async (req, res) => {
             properties: {
                 featureId: row.featureId,
                 location: row.location,
-                changedAt: row.createdAt,
+                changedAt: row.authoredAt ?? row.createdAt,
             },
             geometry,
         };

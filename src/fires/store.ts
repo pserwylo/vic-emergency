@@ -284,6 +284,7 @@ export const getFireMembers = async (fireId: string): Promise<FireMemberRow[]> =
 export type FireGeoJsonRow = {
     featureId: string;
     location: string | null;
+    authoredAt: string | null;
     createdAt: string;
     geometry: string;
 };
@@ -296,6 +297,7 @@ export const getFireGeoJsonRows = async (fireId: string): Promise<FireGeoJsonRow
         .select([
             'feature.id as featureId',
             'feature.location',
+            'feature.authored_at as authoredAt',
             'feature.created_at as createdAt',
             'geometry.geometry',
         ])

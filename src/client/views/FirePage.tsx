@@ -4,7 +4,6 @@ import type { FeatureCollection, Geometry } from 'geojson';
 import { Gauge, Pause, Play, Repeat } from 'lucide-react';
 import { FireSlider } from '../components/FireSlider';
 import { MapView } from '../components/MapView';
-import { BURN_STYLE } from '../components/fireStyle';
 import { useFireSnapshot } from '../components/useFireSnapshot';
 import { fetchFire, fetchFireGeojson, fetchFireMembers } from '../lib/api';
 import { memberAuthoredAt } from '../lib/api';
@@ -221,7 +220,6 @@ export function FirePage() {
                         selectedTime={cursor}
                         initialBounds={bounds}
                         onBoundsChange={noop}
-                        featureStyle={BURN_STYLE}
                     />
                 </div>
 

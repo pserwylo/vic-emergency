@@ -23,7 +23,6 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { FireSlider } from '../components/FireSlider';
 import { MapView } from '../components/MapView';
-import { BURN_STYLE } from '../components/fireStyle';
 import { useFireSnapshot } from '../components/useFireSnapshot';
 import { clamp, formatDate, resolveTimepoint } from '../lib/time';
 import {
@@ -176,7 +175,6 @@ export function WorkbenchPage() {
                     selectedTime={cursor}
                     initialBounds={null}
                     onBoundsChange={noop}
-                    featureStyle={BURN_STYLE}
                 />
             </Box>
 

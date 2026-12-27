@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type { FireMember } from '../lib/api';
 import { memberAuthoredAt } from '../lib/api';
-import { unionAllFeatures } from '../lib/union';
 
 type FireProperties = { featureId?: string; changedAt?: string };
 
@@ -47,10 +46,11 @@ function bboxArea(geometry: Geometry | null): number | null {
 
 /**
  * Time points that hold data (distinct — a fire can emit several members at once), plus the
- * union of member geometries visible at the cursor. A member is visible while its
+ * member geometries visible at the cursor. A member is visible while its
  * `[authored_at, removed_at)` window contains the cursor; on top of that we carry the fire's
  * last substantial footprint forward, so a transient feed gap does not collapse the fire to a
- * stray fragment.
+ * stray fragment. Each feature keeps its own `changedAt` so the map can shade it by how recently
+ * it was authored.
  */
 export function useFireSnapshot(
     source: FeatureCollection | null,
@@ -111,10 +111,12 @@ export function useFireSnapshot(
             return { type: 'FeatureCollection', features: [] };
         }
         const visible = new Set(visibleKey.split('|'));
-        const features = source.features.filter((candidate) =>
-            visible.has((candidate.properties as FireProperties | null)?.featureId ?? ''),
-        );
-        return unionAllFeatures({ type: 'FeatureCollection', features });
+        return {
+            type: 'FeatureCollection',
+            features: source.features.filter((candidate) =>
+                visible.has((candidate.properties as FireProperties | null)?.featureId ?? ''),
+            ),
+        };
     }, [source, visibleKey]);
 
     return { times, snapshot };
