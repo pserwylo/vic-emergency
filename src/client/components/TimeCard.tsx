@@ -1,3 +1,4 @@
+import { ArrowUp } from 'lucide-react';
 import { DAY, MINUTE, clamp, formatDate, formatFull, formatTime } from '../lib/time';
 import { sunTimes } from '../lib/solar';
 import type { WeatherSnapshot } from '../lib/api';
@@ -197,7 +198,19 @@ export function TimeCard({
                     <div className="time-card__weather-values">
                         {summary?.conditions != null && <div>{summary.conditions}</div>}
                         {summary?.wind != null && (
-                            <div className="time-card__weather-wind">{summary.wind}</div>
+                            <div className="time-card__weather-wind">
+                                {weather.windDirDeg != null && (
+                                    <ArrowUp
+                                        className="time-card__weather-wind-icon"
+                                        size={12}
+                                        aria-hidden
+                                        style={{
+                                            transform: `rotate(${weather.windDirDeg + 180}deg)`,
+                                        }}
+                                    />
+                                )}
+                                <span>{summary.wind}</span>
+                            </div>
                         )}
                     </div>
                     <div className="time-card__weather-station">

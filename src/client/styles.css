@@ -62,7 +62,7 @@ body {
     user-select: none;
 }
 
-.time-card svg {
+.time-card > svg {
     display: block;
     width: 100%;
     height: auto;
@@ -90,7 +90,15 @@ body {
 }
 
 .time-card__weather-wind {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
     white-space: nowrap;
+}
+
+.time-card__weather-wind-icon {
+    flex: none;
 }
 
 .time-card__weather-station,
