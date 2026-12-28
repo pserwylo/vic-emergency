@@ -1,14 +1,16 @@
 # AGENTS.md
 
 ## Purpose
+
 Scrape Vic Emergency burn-area boundaries, incidents, and BOM weather into SQLite, keep full
 history, and serve an interactive React/Leaflet map plus an unlisted editorial area for grouping
 burn-area snapshots into fires. Express API + cron live in `src/server/app.ts`; client in
 `src/client/` (Vite root, builds to `dist/client`).
 
 ## Commands
-- `npm run server:start` — Express API + cron (port 3000); `npm run client:dev` — Vite dev server
-  (port 5173, proxies `/api` to 3000).
+
+- `npm run dev` — runs backend (`node --watch` + ts-node) and Vite together via `concurrently`
+  (ports 3000 / 5173); `npm run server:start` / `npm run client:dev` run them individually.
 - `npm run typecheck` — checks backend (`tsconfig.json`) and client (`src/client/tsconfig.json`).
   Use this instead of bare `tsc`; the two projects have different module/JSX settings.
 - `npm run lint` / `npm run lint:fix`; `npx prettier --check .`
@@ -22,6 +24,7 @@ burn-area snapshots into fires. Express API + cron live in `src/server/app.ts`; 
   `dist/client`. No test suite exists; verify with typecheck, lint, and a throwaway import.
 
 ## Data model (`src/db.ts`)
+
 Rows are never deleted — history is preserved with `created_at` / `removed_at`. `feature` is the
 entity; `geometry` holds hashed geometry versions (a change deactivates the old row and inserts a
 new one); reappearing features/incidents are reactivated. `import_job` records the feed hash so
@@ -29,9 +32,29 @@ unchanged feeds are skipped (`hashGeojson` ignores `properties`, which churn eve
 Incidents keep hashed `incident_version` rows; weather uses `weather_station` /
 `weather_observation` (deduped on `wmo, observed_at`) and `weather_fetch`. Fire grouping/naming
 lives in `src/fires/` backed by `fire*` tables; editorial writes record an actor from the
-`x-actor-handle` header.
+`x-actor-handle` header. `feature.authored_at` is the feed's date-only `properties.created`
+(midnight UTC); `feature.created_at` is our capture time. Grouping keys off
+`authored_at ?? created_at`; the client's `memberAuthoredAt` keeps the authored date but uses
+`created_at` when both are the same day so same-day snapshots stay distinct on timelines.
+
+## Client structure (`src/client/`)
+
+- `lib/api.ts` holds all API types/fetchers (`fetchFire`, `fetchFireMembers`, `fetchFireGeojson`,
+  etc.) and `memberAuthoredAt`, the single place that reconciles a member's upstream `authored_at`
+  with our capture `created_at`.
+- `components/MapView.tsx` owns the Leaflet map: `initialBounds` fits once at mount, optional
+  `zoomBounds` refits whenever a new array is passed (buttons pass a fresh array to re-zoom).
+  `components/useFireSnapshot.ts` derives timeline `times` and the visible feature collection from
+  members + cursor; `components/FireSlider.tsx` is the shared range slider.
+- Public fire page is `views/FirePage.tsx`; unlisted editorial area is `editorial/` (`QueuePage`
+  candidate grid, `WorkbenchPage` per-fire timeline/merge/split/name controls). The workbench
+  timeline and member list both come from `/api/fires/:slug/members` + `/geojson`.
+- `lib/time.ts` has the shared `formatDate` / `formatFull` / `formatTime` formatters and playback
+  speeds; `lib/url.ts` handles share-state query params and `BBox` tuples `[west, south, east, north]`.
 
 ## Gotchas
+
+- Use `src/logger.ts` (Winston) for app logs, not `console.log`.
 - `sqlite3` was deliberately removed — it was unused and its native binary broke
   `npm install`. Do not re-add it. `better-sqlite3` is pinned to 12.x because
   `kysely-codegen` caps it below 13.
@@ -46,5 +69,6 @@ lives in `src/fires/` backed by `fire*` tables; editorial writes record an actor
   GHCR via `.github/workflows/docker-publish.yml`.
 
 ## Style
+
 Enforced by prettier (`.prettierrc.json`) + ESLint flat config (`eslint.config.mjs`). Keep diffs
 surgical; verify with `npm run typecheck`, `npm run lint`, and a throwaway import before finishing.
