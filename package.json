@@ -62,7 +62,8 @@
         "lint": "eslint --debug .",
         "lint:fix": "eslint --fix ./src --ext .ts",
         "server:build": "tsc -p tsconfig.build.json",
-        "server:start": "ts-node src/server/app.ts"
+        "server:start": "ts-node src/server/app.ts",
+        "dev": "node --watch --require ts-node/register src/server/app.ts & server_pid=$!; vite & client_pid=$!; trap 'kill $server_pid $client_pid 2>/dev/null' EXIT INT TERM; wait"
     },
     "engines": {
         "node": ">=22"
