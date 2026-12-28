@@ -12,12 +12,14 @@ import { DataGrid } from '@mui/x-data-grid';
 import type { GridColDef, GridRowParams } from '@mui/x-data-grid';
 import { fetchFires, postSeed } from '../lib/api';
 import type { FireListItem } from '../lib/api';
+import { formatFull } from '../lib/time';
 
 type Row = {
     id: string;
     slug: string;
     name: string;
     significance: string;
+    lastSeen: number;
     area: number;
     days: number;
     snapshots: number;
@@ -28,6 +30,13 @@ type Row = {
 const columns: GridColDef<Row>[] = [
     { field: 'name', headerName: 'Fire', flex: 1, minWidth: 220 },
     { field: 'significance', headerName: 'Tier', width: 120 },
+    {
+        field: 'lastSeen',
+        headerName: 'Last seen',
+        width: 170,
+        type: 'number',
+        valueFormatter: (value: number) => formatFull(value),
+    },
     { field: 'area', headerName: 'Area km²', width: 110, type: 'number' },
     { field: 'days', headerName: 'Days', width: 90, type: 'number' },
     { field: 'snapshots', headerName: 'Snapshots', width: 110, type: 'number' },
@@ -40,6 +49,7 @@ const toRow = (fire: FireListItem): Row => ({
     slug: fire.slug,
     name: fire.public_name ?? fire.official_name ?? fire.slug,
     significance: fire.significance,
+    lastSeen: Date.parse(fire.last_seen_at),
     area: Math.round(fire.peak_area_km2),
     days: Math.round(fire.span_days),
     snapshots: fire.snapshot_count,
