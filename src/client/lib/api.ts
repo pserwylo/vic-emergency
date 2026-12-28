@@ -105,8 +105,22 @@ export type FireMember = {
 };
 
 /** When a member was authored upstream, falling back to when we captured it. */
-export const memberAuthoredAt = (member: Pick<FireMember, 'authored_at' | 'created_at'>): string =>
-    member.authored_at ?? member.created_at;
+export const memberAuthoredAt = (
+    member: Pick<FireMember, 'authored_at' | 'created_at'>,
+): string => {
+    if (member.authored_at == null) {
+        return member.created_at;
+    }
+    // The feed's authored timestamp is date-only (midnight UTC). When we captured it that same
+    // day, borrow the capture time so same-day snapshots stay distinct on the timeline.
+    if (
+        member.authored_at.endsWith('T00:00:00.000Z') &&
+        member.authored_at.slice(0, 10) === member.created_at.slice(0, 10)
+    ) {
+        return member.created_at;
+    }
+    return member.authored_at;
+};
 
 export type FireDetail = FireListItem & {
     names: FireName[];
