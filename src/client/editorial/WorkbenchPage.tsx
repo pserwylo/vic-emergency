@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { FeatureCollection } from 'geojson';
+import type { FeatureCollection, Geometry } from 'geojson';
+import { Maximize } from 'lucide-react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -12,7 +13,9 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Divider from '@mui/material/Divider';
 import FormControlLabel from '@mui/material/FormControlLabel';
+import IconButton from '@mui/material/IconButton';
 import LinkMui from '@mui/material/Link';
+import Tooltip from '@mui/material/Tooltip';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
@@ -38,8 +41,51 @@ import {
     postSplit,
 } from '../lib/api';
 import type { FireDetail, FireListItem, FireMember } from '../lib/api';
+import type { BBox } from '../lib/url';
 
 const noop = () => undefined;
+
+const largestFeatureBounds = (collection: FeatureCollection): BBox | null => {
+    let best: { area: number; bounds: BBox } | null = null;
+    for (const feature of collection.features) {
+        let minLng = Infinity;
+        let maxLng = -Infinity;
+        let minLat = Infinity;
+        let maxLat = -Infinity;
+        const walk = (value: unknown): void => {
+            if (!Array.isArray(value)) {
+                return;
+            }
+            if (typeof value[0] === 'number' && typeof value[1] === 'number') {
+                minLng = Math.min(minLng, value[0]);
+                maxLng = Math.max(maxLng, value[0]);
+                minLat = Math.min(minLat, value[1]);
+                maxLat = Math.max(maxLat, value[1]);
+                return;
+            }
+            value.forEach(walk);
+        };
+        const walkGeometry = (geometry: Geometry | null | undefined): void => {
+            if (geometry == null) {
+                return;
+            }
+            if (geometry.type === 'GeometryCollection') {
+                geometry.geometries.forEach(walkGeometry);
+                return;
+            }
+            walk((geometry as { coordinates?: unknown }).coordinates);
+        };
+        walkGeometry(feature.geometry);
+        if (!Number.isFinite(minLng)) {
+            continue;
+        }
+        const area = (maxLng - minLng) * (maxLat - minLat);
+        if (best == null || area > best.area) {
+            best = { area, bounds: [minLng, minLat, maxLng, maxLat] };
+        }
+    }
+    return best?.bounds ?? null;
+};
 
 export function WorkbenchPage() {
     const { slug = '' } = useParams();
@@ -48,6 +94,7 @@ export function WorkbenchPage() {
     const [fire, setFire] = useState<FireDetail | null>(null);
     const [members, setMembers] = useState<FireMember[]>([]);
     const [collection, setCollection] = useState<FeatureCollection | null>(null);
+    const [zoomBounds, setZoomBounds] = useState<BBox | null>(null);
     const [otherFires, setOtherFires] = useState<FireListItem[]>([]);
     const [cursor, setCursor] = useState<number | null>(null);
     const [name, setName] = useState('');
@@ -174,6 +221,7 @@ export function WorkbenchPage() {
                     highlights={null}
                     selectedTime={cursor}
                     initialBounds={null}
+                    zoomBounds={zoomBounds}
                     onBoundsChange={noop}
                 />
             </Box>
@@ -206,15 +254,36 @@ export function WorkbenchPage() {
                         />
                         <Chip size="small" variant="outlined" label={fire.status} />
                     </Stack>
-                    <Button
-                        component={Link}
-                        to={`/fires/${fire.slug}`}
-                        size="small"
-                        variant="outlined"
-                        sx={{ mt: 1 }}
-                    >
-                        View
-                    </Button>
+                    <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center' }}>
+                        <Button
+                            component={Link}
+                            to={`/fires/${fire.slug}`}
+                            size="small"
+                            variant="outlined"
+                        >
+                            View
+                        </Button>
+                        <Tooltip title="Zoom to fire">
+                            <span>
+                                <IconButton
+                                    size="small"
+                                    aria-label="Zoom to fire"
+                                    disabled={collection == null}
+                                    onClick={() => {
+                                        if (collection == null) {
+                                            return;
+                                        }
+                                        const bounds = largestFeatureBounds(collection);
+                                        if (bounds != null) {
+                                            setZoomBounds([...bounds]);
+                                        }
+                                    }}
+                                >
+                                    <Maximize size={16} aria-hidden />
+                                </IconButton>
+                            </span>
+                        </Tooltip>
+                    </Stack>
                 </Box>
 
                 <Divider />

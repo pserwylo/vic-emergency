@@ -74,6 +74,7 @@ export function MapView({
     highlights,
     selectedTime,
     initialBounds,
+    zoomBounds,
     onBoundsChange,
     featureStyle,
 }: {
@@ -81,6 +82,7 @@ export function MapView({
     highlights: FeatureCollection | null;
     selectedTime: number;
     initialBounds: BBox | null;
+    zoomBounds?: BBox | null;
     onBoundsChange: (bbox: BBox) => void;
     featureStyle?: L.PathOptions;
 }) {
@@ -140,6 +142,17 @@ export function MapView({
             mapRef.current = null;
         };
     }, [initialBounds]);
+
+    useEffect(() => {
+        const map = mapRef.current;
+        if (map == null || zoomBounds == null) {
+            return;
+        }
+        map.fitBounds(
+            L.latLngBounds([zoomBounds[1], zoomBounds[0]], [zoomBounds[3], zoomBounds[2]]),
+            { padding: [24, 24] },
+        );
+    }, [zoomBounds]);
 
     useEffect(() => {
         const map = mapRef.current;
