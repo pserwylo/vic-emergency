@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { FeatureCollection, Geometry } from 'geojson';
-import { Maximize } from 'lucide-react';
+import { Maximize, MinusCircle, Split } from 'lucide-react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -327,23 +327,6 @@ export function WorkbenchPage() {
                     <Button size="small" variant="outlined" onClick={() => setMergeOpen(true)}>
                         Merge into…
                     </Button>
-                    <Button
-                        size="small"
-                        variant="outlined"
-                        disabled={selected.size === 0}
-                        onClick={doSplit}
-                    >
-                        Split selected ({selected.size})
-                    </Button>
-                    <Button
-                        size="small"
-                        variant="outlined"
-                        color="warning"
-                        disabled={selected.size === 0}
-                        onClick={doExclude}
-                    >
-                        Exclude selected ({selected.size})
-                    </Button>
                 </Stack>
 
                 <Box>
@@ -384,7 +367,51 @@ export function WorkbenchPage() {
                 </Box>
 
                 <Box>
-                    <Typography variant="subtitle2">Members ({members.length})</Typography>
+                    <Stack
+                        direction="row"
+                        sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+                    >
+                        <Typography variant="subtitle2">Members ({members.length})</Typography>
+                        <Stack direction="row" spacing={0.5}>
+                            <Tooltip
+                                title={
+                                    selected.size === 0
+                                        ? 'Select members to split into a new fire'
+                                        : `Split ${selected.size} selected member${selected.size === 1 ? '' : 's'} into a new fire`
+                                }
+                            >
+                                <span>
+                                    <IconButton
+                                        size="small"
+                                        aria-label="Split selected members into a new fire"
+                                        disabled={selected.size === 0}
+                                        onClick={doSplit}
+                                    >
+                                        <Split size={16} aria-hidden />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                            <Tooltip
+                                title={
+                                    selected.size === 0
+                                        ? 'Select members to remove from this fire'
+                                        : `Remove ${selected.size} selected member${selected.size === 1 ? '' : 's'} from this fire`
+                                }
+                            >
+                                <span>
+                                    <IconButton
+                                        size="small"
+                                        color="warning"
+                                        aria-label="Remove selected members from this fire"
+                                        disabled={selected.size === 0}
+                                        onClick={doExclude}
+                                    >
+                                        <MinusCircle size={16} aria-hidden />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                        </Stack>
+                    </Stack>
                     <List dense sx={{ maxHeight: 200, overflow: 'auto' }}>
                         {members.map((m) => (
                             <ListItem key={m.feature_id} disablePadding>
