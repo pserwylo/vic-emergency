@@ -521,11 +521,10 @@ export function Timeline({
                 </svg>
             </div>
 
-            <p className="timeline__hint">
-                Press space to play or pause. Drag the detailed axis to pan, scroll to zoom, click a
-                time point to jump to the boundaries that changed then. Drag the overview to zoom
-                into a range; double-click it to reset, or toggle loop to repeat that range.{' '}
-                {formatDate(fullStart)} – {formatDate(fullEnd)}.
+            <p className="timeline__range">
+                {viewStart === fullStart && viewEnd === fullEnd
+                    ? `${formatDate(fullStart)} – ${formatDate(fullEnd)}`
+                    : `${formatFull(viewStart)} – ${formatFull(viewEnd)}`}
             </p>
         </div>
     );

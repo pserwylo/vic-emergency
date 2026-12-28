@@ -197,7 +197,7 @@ body {
     border-radius: 0 0 4px 4px;
 }
 
-.timeline__hint {
+.timeline__range {
     margin: 0;
     font-size: 0.78rem;
     color: #777;
