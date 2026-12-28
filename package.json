@@ -25,6 +25,7 @@
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.4.0",
+        "concurrently": "^10.1.0",
         "d3-time": "^3.1.1",
         "eslint": "^10.17.0",
         "eslint-config-prettier": "^10.2.0",
@@ -63,7 +64,9 @@
         "lint:fix": "eslint --fix ./src --ext .ts",
         "server:build": "tsc -p tsconfig.build.json",
         "server:start": "ts-node src/server/app.ts",
-        "dev": "node --watch --require ts-node/register src/server/app.ts & server_pid=$!; vite & client_pid=$!; trap 'kill $server_pid $client_pid 2>/dev/null' EXIT INT TERM; wait"
+        "dev:server": "node --watch --require ts-node/register src/server/app.ts",
+        "dev:client": "vite",
+        "dev": "concurrently -k -n server,client -c blue,green \"npm:dev:server\" \"npm:dev:client\""
     },
     "engines": {
         "node": ">=22"
