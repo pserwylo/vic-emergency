@@ -13,6 +13,7 @@ import type { FireDetail, FireMember } from '../lib/api';
 import type { BBox } from '../lib/url';
 import { parseShareState, serializeShareState } from '../lib/url';
 import { MIN_SPAN, SPEEDS, clamp } from '../lib/time';
+import { formatHectares } from '../lib/area';
 
 const noop = () => undefined;
 
@@ -212,7 +213,7 @@ export function FirePage() {
                         <span className={`tier tier--${fire.significance}`}>
                             {fire.significance}
                         </span>
-                        {` ${Math.round(fire.peak_area_km2).toLocaleString()} km² · `}
+                        {` ${formatHectares(fire.peak_area_km2)} · `}
                         {`${Math.round(fire.span_days)} days`}
                         {fire.official_name != null ? ` · official: ${fire.official_name}` : ''}
                     </p>

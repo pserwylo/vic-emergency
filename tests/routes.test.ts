@@ -181,6 +181,28 @@ describe('public fire visibility', () => {
         expect(list.body.map((fire: { slug: string }) => fire.slug)).toEqual(['suggested-fire']);
         await editor.get('/api/fires/suggested-fire').expect(200);
     });
+
+    it('accepts multiple statuses for authenticated editors only', async () => {
+        const editor = await loginAgent(app, 'editor', 'correct horse battery');
+        const list = await editor.get('/api/fires?status=suggested,confirmed').expect(200);
+        expect(list.body.map((fire: { slug: string }) => fire.slug).sort()).toEqual([
+            'confirmed-fire',
+            'suggested-fire',
+        ]);
+        const none = await editor.get('/api/fires?status=').expect(200);
+        expect(none.body).toEqual([]);
+
+        const anonymousMixed = await request(app)
+            .get('/api/fires?status=confirmed,suggested')
+            .expect(200);
+        expect(anonymousMixed.body).toEqual([]);
+        const anonymousConfirmed = await request(app)
+            .get('/api/fires?status=confirmed')
+            .expect(200);
+        expect(anonymousConfirmed.body.map((fire: { slug: string }) => fire.slug)).toEqual([
+            'confirmed-fire',
+        ]);
+    });
 });
 
 describe('notifications', () => {

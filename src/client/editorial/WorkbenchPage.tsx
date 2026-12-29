@@ -28,6 +28,7 @@ import { FireSlider } from '../components/FireSlider';
 import { MapView } from '../components/MapView';
 import { useFireSnapshot } from '../components/useFireSnapshot';
 import { clamp, formatDate, resolveTimepoint } from '../lib/time';
+import { formatHectares } from '../lib/area';
 import {
     fetchFire,
     fetchFireGeojson,
@@ -258,7 +259,7 @@ export function WorkbenchPage({
                         <Chip
                             size="small"
                             variant="outlined"
-                            label={`${Math.round(fire.peak_area_km2).toLocaleString()} km²`}
+                            label={formatHectares(fire.peak_area_km2)}
                         />
                         <Chip
                             size="small"

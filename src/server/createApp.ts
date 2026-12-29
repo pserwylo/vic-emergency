@@ -182,12 +182,25 @@ export const createApp = (): express.Express => {
         res.json(await fetchWeatherSnapshot(at, lat, lng));
     });
 
+    const parseStatusFilter = (raw: unknown): string[] | undefined => {
+        if (typeof raw === 'string') {
+            return raw
+                .split(',')
+                .map((value) => value.trim())
+                .filter((value) => value !== '');
+        }
+        if (Array.isArray(raw)) {
+            return raw.flatMap((value) => parseStatusFilter(value) ?? []);
+        }
+        return undefined;
+    };
+
     app.get('/api/fires', async (req, res) => {
-        const requestedStatus = typeof req.query.status === 'string' ? req.query.status : undefined;
+        const requestedStatus = parseStatusFilter(req.query.status);
         if (
             currentUser(req) == null &&
             requestedStatus != null &&
-            requestedStatus !== 'confirmed'
+            requestedStatus.some((status) => status !== 'confirmed')
         ) {
             res.json([]);
             return;

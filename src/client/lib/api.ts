@@ -169,10 +169,12 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
 }
 
 export const fetchFires = (
-    params: { status?: string; significance?: string; kind?: string } = {},
+    params: { status?: string | string[]; significance?: string; kind?: string } = {},
 ) => {
     const query = new URLSearchParams();
-    if (params.status != null) query.set('status', params.status);
+    if (params.status != null) {
+        query.set('status', Array.isArray(params.status) ? params.status.join(',') : params.status);
+    }
     if (params.significance != null) query.set('significance', params.significance);
     if (params.kind != null) query.set('kind', params.kind);
     const suffix = query.toString();

@@ -5,12 +5,18 @@ import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { DataGrid } from '@mui/x-data-grid';
 import type { GridColDef, GridRowParams } from '@mui/x-data-grid';
+import { CircleCheck, CircleDashed, CircleMinus, GitMerge } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { fetchFires, fetchLatestJobRun } from '../lib/api';
 import type { FireListItem, JobRun } from '../lib/api';
 import { formatFull } from '../lib/time';
+import { hectaresOf } from '../lib/area';
 
 type Row = {
     id: string;
@@ -26,7 +32,15 @@ type Row = {
 };
 
 const TIER_ORDER = ['insignificant', 'minor', 'notable', 'major'] as const;
-const STATUS_ORDER = ['suggested', 'confirmed', 'insignificant', 'merged'] as const;
+
+const STATUS_FILTERS = ['suggested', 'confirmed', 'insignificant', 'merged'] as const;
+
+const STATUS_META: Record<string, { label: string; Icon: LucideIcon; color: string }> = {
+    suggested: { label: 'Suggested', Icon: CircleDashed, color: '#ed6c02' },
+    confirmed: { label: 'Confirmed', Icon: CircleCheck, color: '#2e7d32' },
+    insignificant: { label: 'Insignificant', Icon: CircleMinus, color: '#757575' },
+    merged: { label: 'Merged', Icon: GitMerge, color: '#6a1b9a' },
+};
 
 const rankOf = (order: readonly string[], value: string): number => {
     const index = order.indexOf(value);
@@ -38,9 +52,29 @@ const columns: GridColDef<Row>[] = [
         field: 'name',
         headerName: 'Fire',
         flex: 1,
-        minWidth: 220,
+        minWidth: 240,
         sortComparator: (a: string, b: string) =>
             a.localeCompare(b, undefined, { sensitivity: 'base' }),
+        renderCell: (params) => {
+            const meta = STATUS_META[params.row.status];
+            if (meta == null) {
+                return params.value;
+            }
+            const Icon = meta.Icon;
+            return (
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                    <Tooltip title={meta.label}>
+                        <span
+                            aria-label={meta.label}
+                            style={{ display: 'inline-flex', color: meta.color }}
+                        >
+                            <Icon size={14} aria-hidden />
+                        </span>
+                    </Tooltip>
+                    <span>{String(params.value)}</span>
+                </Stack>
+            );
+        },
     },
     {
         field: 'significance',
@@ -56,16 +90,15 @@ const columns: GridColDef<Row>[] = [
         type: 'number',
         valueFormatter: (value: number) => formatFull(value),
     },
-    { field: 'area', headerName: 'Area km²', width: 110, type: 'number' },
+    {
+        field: 'area',
+        headerName: 'Area (ha)',
+        width: 110,
+        type: 'number',
+        valueFormatter: (value: number) => Math.round(value).toLocaleString(),
+    },
     { field: 'days', headerName: 'Days', width: 90, type: 'number' },
     { field: 'snapshots', headerName: 'Snapshots', width: 110, type: 'number' },
-    {
-        field: 'status',
-        headerName: 'Status',
-        width: 120,
-        valueGetter: (_value, row) => rankOf(STATUS_ORDER, row.status),
-        valueFormatter: (value: number) => STATUS_ORDER[value - 1] ?? '',
-    },
     { field: 'score', headerName: 'Score', width: 90, type: 'number' },
 ];
 
@@ -75,7 +108,7 @@ const toRow = (fire: FireListItem): Row => ({
     name: fire.public_name ?? fire.official_name ?? fire.slug,
     significance: fire.significance,
     lastSeen: Date.parse(fire.last_seen_at),
-    area: Math.round(fire.peak_area_km2),
+    area: hectaresOf(fire.peak_area_km2),
     days: Math.round(fire.span_days),
     snapshots: fire.snapshot_count,
     status: fire.status,
@@ -86,17 +119,21 @@ export function QueuePage() {
     const navigate = useNavigate();
     const [fires, setFires] = useState<FireListItem[]>([]);
     const [significance, setSignificance] = useState('');
-    const [status, setStatus] = useState('suggested');
+    const [statuses, setStatuses] = useState<string[]>(['suggested', 'confirmed']);
     const [lastRun, setLastRun] = useState<JobRun | null>(null);
 
     const load = useCallback(() => {
+        if (statuses.length === 0) {
+            setFires([]);
+            return;
+        }
         fetchFires({
             significance: significance === '' ? undefined : significance,
-            status: status === '' ? undefined : status,
+            status: statuses,
         })
             .then(setFires)
             .catch(() => setFires([]));
-    }, [significance, status]);
+    }, [significance, statuses]);
 
     useEffect(() => {
         load();
@@ -124,7 +161,7 @@ export function QueuePage() {
                     </Typography>
                 )}
             </Stack>
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+            <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <TextField
                     select
                     size="small"
@@ -139,20 +176,33 @@ export function QueuePage() {
                     <MenuItem value="minor">Minor</MenuItem>
                     <MenuItem value="insignificant">Insignificant</MenuItem>
                 </TextField>
-                <TextField
-                    select
-                    size="small"
-                    label="Status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    sx={{ width: 160 }}
-                >
-                    <MenuItem value="">All</MenuItem>
-                    <MenuItem value="suggested">Suggested</MenuItem>
-                    <MenuItem value="confirmed">Confirmed</MenuItem>
-                    <MenuItem value="insignificant">Insignificant</MenuItem>
-                    <MenuItem value="merged">Merged</MenuItem>
-                </TextField>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <Typography variant="caption" color="text.secondary">
+                        Status
+                    </Typography>
+                    <ToggleButtonGroup
+                        size="small"
+                        value={statuses}
+                        onChange={(_event, next: string[]) => setStatuses(next)}
+                        aria-label="Status filter"
+                    >
+                        {STATUS_FILTERS.map((status) => {
+                            const meta = STATUS_META[status];
+                            const Icon = meta.Icon;
+                            return (
+                                <ToggleButton
+                                    key={status}
+                                    value={status}
+                                    aria-label={meta.label}
+                                    sx={{ textTransform: 'none', gap: 0.5 }}
+                                >
+                                    <Icon size={14} aria-hidden />
+                                    {meta.label}
+                                </ToggleButton>
+                            );
+                        })}
+                    </ToggleButtonGroup>
+                </Stack>
                 <Box sx={{ flexGrow: 1 }} />
             </Stack>
             {fires.length === 0 ? (

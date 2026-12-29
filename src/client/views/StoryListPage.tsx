@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchFires } from '../lib/api';
 import type { FireListItem } from '../lib/api';
+import { formatHectares } from '../lib/area';
 
 export function StoryListPage() {
     const [fires, setFires] = useState<FireListItem[]>([]);
@@ -25,7 +26,7 @@ export function StoryListPage() {
                         <Link to={`/fires/${fire.slug}`}>
                             {fire.public_name ?? fire.official_name ?? fire.slug}
                         </Link>
-                        {` — ${Math.round(fire.peak_area_km2).toLocaleString()} km²`}
+                        {` — ${formatHectares(fire.peak_area_km2)}`}
                     </li>
                 ))}
             </ul>

@@ -596,13 +596,17 @@ export const seedFires = async (at: Date = new Date()): Promise<ReconcileResult>
 };
 
 export const listFires = async (filters: {
-    status?: string;
+    status?: string | string[];
     significance?: string;
     kind?: string;
 }): Promise<FireRow[]> => {
     let query = db.selectFrom('fire').selectAll().where('retired_at', 'is', null);
     if (filters.status != null) {
-        query = query.where('status', '=', filters.status);
+        const statuses = Array.isArray(filters.status) ? filters.status : [filters.status];
+        if (statuses.length === 0) {
+            return [];
+        }
+        query = query.where('status', 'in', statuses);
     }
     if (filters.significance != null) {
         query = query.where('significance', '=', filters.significance);
