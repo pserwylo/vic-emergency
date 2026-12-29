@@ -207,17 +207,10 @@ export function JobsPage() {
                                 return (
                                     <TableRow key={row.id} hover>
                                         <TableCell>
-                                            <Typography variant="body2">
+                                            <Typography variant="body2" noWrap>
                                                 {formatFull(row.startedAt)}
+                                                {row.duration != null && ` · ${row.duration} ms`}
                                             </Typography>
-                                            {row.duration != null && (
-                                                <Typography
-                                                    variant="caption"
-                                                    color="text.secondary"
-                                                >
-                                                    {row.duration} ms
-                                                </Typography>
-                                            )}
                                         </TableCell>
                                         <TableCell>
                                             <Stack
