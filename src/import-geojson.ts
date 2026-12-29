@@ -4,20 +4,31 @@ import { EmergencyVicProperties } from './fetch-geojson';
 import { deactivateRemovedFeatures, hashExists, insertJob, upsertFeature } from './db';
 import { hashGeojson } from './hash-geojson';
 
-export const maybeImportGeoJson = async (geoJson: GeoJSON) => {
+export type ImportGeoJsonResult = {
+    changed: boolean;
+    featureCount: number;
+    removedCount: number;
+};
+
+type ImportGeoJsonCounts = { featureCount: number; removedCount: number };
+
+export const maybeImportGeoJson = async (geoJson: GeoJSON): Promise<ImportGeoJsonResult> => {
     const hash = hashGeojson(geoJson);
     if (!(await hashExists(hash))) {
         logger.info(`GeoJSON with hash ${hash} doesn't yet exist.`);
         await insertJob(hash);
-        await importGeoJson(geoJson);
-    } else {
-        logger.info(`GeoJSON with hash ${hash} already exists.`);
+        const result = await importGeoJson(geoJson);
+        return { changed: true, ...result };
     }
+    logger.info(`GeoJSON with hash ${hash} already exists.`);
+    const featureCount = geoJson.type === 'FeatureCollection' ? geoJson.features.length : 0;
+    return { changed: false, featureCount, removedCount: 0 };
 };
 
-export const importGeoJson = async (geoJson: GeoJSON) => {
+export const importGeoJson = async (geoJson: GeoJSON): Promise<ImportGeoJsonCounts> => {
     if (geoJson.type !== 'FeatureCollection') {
         logger.warn(`Expected FeatureCollection but found ${geoJson.type}. Skipping import.`);
+        return { featureCount: 0, removedCount: 0 };
     } else {
         // @ts-expect-error properties only exists on the FeatureCollection type at runtime.
         const updateDate = new Date(geoJson['properties'].lastUpdated);
@@ -49,5 +60,6 @@ export const importGeoJson = async (geoJson: GeoJSON) => {
         if (removedFeatures.length > 0) {
             logger.info(`Removed features no longer present: ["${removedFeatures.join('", "')}"]`);
         }
+        return { featureCount: geoJson.features.length, removedCount: removedFeatures.length };
     }
 };

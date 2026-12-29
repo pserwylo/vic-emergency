@@ -8,6 +8,7 @@ import {
     ThemeProvider,
 } from '@mui/material';
 import { Link, Route, Routes } from 'react-router-dom';
+import { JobsPage } from './JobsPage';
 import { QueuePage } from './QueuePage';
 import { WorkbenchPage } from './WorkbenchPage';
 
@@ -28,6 +29,14 @@ export default function EditorialApp() {
                         <Typography
                             variant="body2"
                             component={Link}
+                            to="/editorial/jobs"
+                            sx={{ color: 'inherit', textDecoration: 'underline' }}
+                        >
+                            Import log
+                        </Typography>
+                        <Typography
+                            variant="body2"
+                            component={Link}
                             to="/"
                             sx={{ color: 'inherit', textDecoration: 'underline' }}
                         >
@@ -38,6 +47,7 @@ export default function EditorialApp() {
                 <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
                     <Routes>
                         <Route index element={<QueuePage />} />
+                        <Route path="jobs" element={<JobsPage />} />
                         <Route path="fires/:slug" element={<WorkbenchPage />} />
                     </Routes>
                 </Box>

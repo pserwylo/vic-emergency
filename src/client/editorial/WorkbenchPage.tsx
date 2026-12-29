@@ -253,6 +253,9 @@ export function WorkbenchPage() {
                             label={`${fire.snapshot_count} snapshots`}
                         />
                         <Chip size="small" variant="outlined" label={fire.status} />
+                        {fire.editor_owned === 1 && (
+                            <Chip size="small" color="info" label="Editor-owned" />
+                        )}
                     </Stack>
                     <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center' }}>
                         <Button

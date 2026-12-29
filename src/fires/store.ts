@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Kysely, Transaction } from 'kysely';
 import { db } from '../db';
 import { DB } from '../db.types';
@@ -27,6 +28,8 @@ export type FireRow = {
     last_seen_at: string;
     created_at: string;
     updated_at: string;
+    editor_owned: number;
+    retired_at: string | null;
 };
 
 export type FireNameRow = { text: string; source: string };
@@ -115,26 +118,87 @@ const insertEvent = async (
         .execute();
 };
 
-const fireIdForCluster = (cluster: FireCluster): string => {
-    const first = cluster.members.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b));
-    return `f_${first.featureId.slice(0, 16)}`;
+const metricsOfCluster = (cluster: FireCluster) => ({
+    peak_area_km2: cluster.peakAreaKm2,
+    span_days: cluster.spanDays,
+    snapshot_count: cluster.snapshotCount,
+    first_seen_at: new Date(cluster.firstSeenAt).toISOString(),
+    last_seen_at: new Date(cluster.lastSeenAt).toISOString(),
+    significance: tierForArea(cluster.peakAreaKm2),
+    significance_score: significanceScore(cluster),
+});
+
+const metricsChanged = (fire: FireRow, cluster: FireCluster): boolean => {
+    const next = metricsOfCluster(cluster);
+    return (
+        fire.peak_area_km2 !== next.peak_area_km2 ||
+        fire.span_days !== next.span_days ||
+        fire.snapshot_count !== next.snapshot_count ||
+        fire.first_seen_at !== next.first_seen_at ||
+        fire.last_seen_at !== next.last_seen_at ||
+        fire.significance !== next.significance ||
+        fire.significance_score !== next.significance_score
+    );
 };
 
-/** Insert a seeded cluster unless a human-owned fire already owns the derived id. */
-const insertCluster = async (
+const updateMetricsIfChanged = async (
     exec: Exec,
+    fireId: string,
     cluster: FireCluster,
-    iso: string,
     at: Date,
-    preservedIds: Set<string>,
 ): Promise<boolean> => {
-    const id = fireIdForCluster(cluster);
-    if (preservedIds.has(id)) {
+    const fire = await exec
+        .selectFrom('fire')
+        .selectAll()
+        .where('id', '=', fireId)
+        .executeTakeFirst();
+    if (fire == null || !metricsChanged(fire, cluster)) {
         return false;
     }
+    await exec
+        .updateTable('fire')
+        .set({ ...metricsOfCluster(cluster), updated_at: at.toISOString() })
+        .where('id', '=', fireId)
+        .execute();
+    return true;
+};
+
+const refreshFireMetrics = async (exec: Exec, fireId: string, at: Date): Promise<boolean> => {
+    const snapshots = await loadSnapshotsForFire(fireId, exec);
+    if (snapshots.length === 0) {
+        return false;
+    }
+    return await updateMetricsIfChanged(exec, fireId, summarizeMembers(snapshots), at);
+};
+
+const uniqueSlug = async (exec: Exec, base: string): Promise<string> => {
+    const root = slugify(base) || 'fire';
+    for (let suffix = 0; ; suffix++) {
+        const candidate = suffix === 0 ? root : `${root}-${suffix + 1}`;
+        const exists = await exec
+            .selectFrom('fire')
+            .select('id')
+            .where('slug', '=', candidate)
+            .executeTakeFirst();
+        if (exists == null) {
+            return candidate;
+        }
+    }
+};
+
+const insertSuggestedFire = async (
+    exec: Exec,
+    cluster: FireCluster,
+    featureIds: string[],
+    at: Date,
+): Promise<string> => {
+    const iso = at.toISOString();
+    const id = `f_auto_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
     const first = cluster.members.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b));
-    const slug = `${slugify(cluster.dominantName ?? 'fire') || 'fire'}-${first.featureId.slice(0, 6)}`;
-    const significance = tierForArea(cluster.peakAreaKm2);
+    const slug = await uniqueSlug(
+        exec,
+        `${cluster.dominantName ?? 'fire'}-${first.featureId.slice(0, 6)}`,
+    );
 
     await exec
         .insertInto('fire')
@@ -144,39 +208,37 @@ const insertCluster = async (
             kind: 'fire',
             parent_fire_id: null,
             status: 'suggested',
-            significance,
-            significance_score: significanceScore(cluster),
+            editor_owned: 0,
+            retired_at: null,
+            ...metricsOfCluster(cluster),
             public_name: null,
             official_name: null,
-            peak_area_km2: cluster.peakAreaKm2,
-            span_days: cluster.spanDays,
-            snapshot_count: cluster.snapshotCount,
-            first_seen_at: new Date(cluster.firstSeenAt).toISOString(),
-            last_seen_at: new Date(cluster.lastSeenAt).toISOString(),
             created_at: iso,
             updated_at: iso,
         })
         .execute();
 
-    await exec
-        .insertInto('fire_name')
-        .values(
-            cluster.names.map((n) => ({
-                fire_id: id,
-                text: n.text,
-                source: 'feed',
-                created_at: iso,
-            })),
-        )
-        .execute();
+    if (cluster.names.length > 0) {
+        await exec
+            .insertInto('fire_name')
+            .values(
+                cluster.names.map((n) => ({
+                    fire_id: id,
+                    text: n.text,
+                    source: 'feed',
+                    created_at: iso,
+                })),
+            )
+            .execute();
+    }
 
     await exec
         .insertInto('fire_member')
         .values(
-            cluster.members.map((m) => ({
+            featureIds.map((feature_id) => ({
                 fire_id: id,
-                feature_id: m.featureId,
-                method: 'seed',
+                feature_id,
+                method: 'auto',
                 confidence: null,
                 created_at: iso,
             })),
@@ -184,51 +246,347 @@ const insertCluster = async (
         .execute();
 
     await insertEvent(exec, id, 'created', { snapshotCount: cluster.snapshotCount }, null, at);
-    return true;
+    return id;
+};
+
+const retireFire = async (
+    exec: Exec,
+    fireId: string,
+    reason: string,
+    intoId: string | null,
+    at: Date,
+): Promise<void> => {
+    await exec
+        .updateTable('fire')
+        .set({ retired_at: at.toISOString(), updated_at: at.toISOString() })
+        .where('id', '=', fireId)
+        .execute();
+    await exec.deleteFrom('fire_member').where('fire_id', '=', fireId).execute();
+    await insertEvent(exec, fireId, 'retired', { reason, into: intoId }, null, at);
+};
+
+const memberIdsOf = async (exec: Exec, fireId: string): Promise<string[]> => {
+    const rows = await exec
+        .selectFrom('fire_member')
+        .select('feature_id')
+        .where('fire_id', '=', fireId)
+        .execute();
+    return rows.map((row) => row.feature_id);
+};
+
+const syncAutoMembers = async (
+    exec: Exec,
+    fireId: string,
+    nextIds: string[],
+    at: Date,
+): Promise<{ added: string[]; removed: string[] }> => {
+    const current = new Set(await memberIdsOf(exec, fireId));
+    const next = new Set(nextIds);
+    const added = nextIds.filter((id) => !current.has(id));
+    const removed = [...current].filter((id) => !next.has(id));
+
+    if (removed.length > 0) {
+        await exec
+            .deleteFrom('fire_member')
+            .where('fire_id', '=', fireId)
+            .where('feature_id', 'in', removed)
+            .execute();
+    }
+    if (added.length > 0) {
+        await exec
+            .insertInto('fire_member')
+            .values(
+                added.map((feature_id) => ({
+                    fire_id: fireId,
+                    feature_id,
+                    method: 'auto',
+                    confidence: null,
+                    created_at: at.toISOString(),
+                })),
+            )
+            .execute();
+    }
+    return { added, removed };
+};
+
+const intersects = (a: Set<string>, b: Set<string>): boolean => {
+    for (const value of a) {
+        if (b.has(value)) {
+            return true;
+        }
+    }
+    return false;
+};
+
+const overlapCount = (a: Set<string>, b: Set<string>): number => {
+    let count = 0;
+    for (const value of a) {
+        if (b.has(value)) {
+            count++;
+        }
+    }
+    return count;
+};
+
+export type ReconcileResult = {
+    created: number;
+    updated: number;
+    retired: number;
+    attached: number;
+    unchanged: number;
+    ambiguous: number;
 };
 
 /**
- * Recompute data-driven suggestions in one transaction. Only touches `suggested` fires, so
- * confirmed fires, complexes and human edits survive a re-run.
+ * Reconcile machine-suggested fires with the latest clusters. Existing IDs and slugs are kept.
+ * Editor-owned fires are never retired or rewritten; they only receive new auto members.
  */
-export const seedFires = async (at: Date = new Date()): Promise<{ fires: number }> => {
+export const seedFires = async (at: Date = new Date()): Promise<ReconcileResult> => {
     const snapshots = await loadSnapshots();
     const clusters = clusterSnapshots(snapshots);
     const iso = at.toISOString();
+    const result: ReconcileResult = {
+        created: 0,
+        updated: 0,
+        retired: 0,
+        attached: 0,
+        unchanged: 0,
+        ambiguous: 0,
+    };
 
-    const preserved = await db
-        .selectFrom('fire')
-        .select('id')
-        .where('status', '!=', 'suggested')
-        .execute();
-    const preservedIds = new Set(preserved.map((r) => r.id));
-
-    let inserted = 0;
     await db.transaction().execute(async (trx) => {
-        const removable = await trx
+        const fires = await trx
             .selectFrom('fire')
-            .select('id')
-            .where('status', '=', 'suggested')
-            .where('kind', '=', 'fire')
+            .selectAll()
+            .where('retired_at', 'is', null)
             .execute();
-        const ids = removable.map((r) => r.id);
-        if (ids.length > 0) {
-            await trx.deleteFrom('fire_member').where('fire_id', 'in', ids).execute();
-            await trx.deleteFrom('fire_name').where('fire_id', 'in', ids).execute();
-            await trx.deleteFrom('fire_event').where('fire_id', 'in', ids).execute();
-            await trx.deleteFrom('fire').where('id', 'in', ids).execute();
+        const allMembers = await trx.selectFrom('fire_member').selectAll().execute();
+        const exclusions = await trx
+            .selectFrom('fire_member_exclusion')
+            .select(['fire_id', 'feature_id'])
+            .execute();
+
+        const fireById = new Map(fires.map((fire) => [fire.id, fire]));
+        const membersByFire = new Map<string, Set<string>>();
+        for (const fire of fires) {
+            membersByFire.set(fire.id, new Set());
+        }
+        for (const member of allMembers) {
+            membersByFire.get(member.fire_id)?.add(member.feature_id);
+        }
+        const exclusionsByFire = new Map<string, Set<string>>();
+        for (const exclusion of exclusions) {
+            const set = exclusionsByFire.get(exclusion.fire_id) ?? new Set<string>();
+            set.add(exclusion.feature_id);
+            exclusionsByFire.set(exclusion.fire_id, set);
         }
 
-        for (const cluster of clusters) {
-            const didInsert = await insertCluster(trx, cluster, iso, at, preservedIds);
-            if (didInsert) {
-                inserted++;
+        const isProtected = (fire: FireRow): boolean =>
+            fire.status !== 'suggested' || fire.editor_owned === 1;
+        const acceptsAutoMembers = (fire: FireRow): boolean =>
+            fire.status === 'suggested' || fire.status === 'confirmed';
+
+        const protectedFires = fires.filter(isProtected);
+        const autoFires = fires.filter((fire) => !isProtected(fire));
+
+        const claimedByProtected = new Map<string, string>();
+        for (const fire of protectedFires) {
+            for (const featureId of membersByFire.get(fire.id) ?? []) {
+                if (!claimedByProtected.has(featureId)) {
+                    claimedByProtected.set(featureId, fire.id);
+                }
             }
+        }
+
+        const retiredAutoIds = new Set<string>();
+        const autoOverlap = (ids: Set<string>, fireId: string): number =>
+            overlapCount(ids, membersByFire.get(fireId) ?? new Set());
+
+        const retireAuto = async (
+            fireId: string,
+            reason: string,
+            intoId: string | null,
+        ): Promise<void> => {
+            if (retiredAutoIds.has(fireId)) {
+                return;
+            }
+            retiredAutoIds.add(fireId);
+            await retireFire(trx, fireId, reason, intoId, at);
+            membersByFire.set(fireId, new Set());
+            result.retired++;
+        };
+
+        type OpenCluster = { cluster: FireCluster; ids: string[]; idSet: Set<string> };
+        const openClusters: OpenCluster[] = [];
+
+        for (const cluster of clusters) {
+            const ids = [...new Set(cluster.members.map((member) => member.featureId))];
+            const idSet = new Set(ids);
+            const protectedOverlaps = protectedFires.filter((fire) =>
+                intersects(idSet, membersByFire.get(fire.id) ?? new Set()),
+            );
+
+            if (protectedOverlaps.length > 1) {
+                result.ambiguous++;
+                logger.warn(
+                    `Cluster overlaps ${protectedOverlaps.length} editor-owned fires (${protectedOverlaps.map((f) => f.slug).join(', ')}); leaving it for review.`,
+                );
+                continue;
+            }
+
+            if (protectedOverlaps.length === 1) {
+                const target = protectedOverlaps[0];
+                if (!acceptsAutoMembers(target)) {
+                    continue;
+                }
+                const targetMembers = membersByFire.get(target.id) ?? new Set<string>();
+                const targetExclusions = exclusionsByFire.get(target.id) ?? new Set<string>();
+
+                const absorbed = autoFires.filter(
+                    (fire) => !retiredAutoIds.has(fire.id) && autoOverlap(idSet, fire.id) > 0,
+                );
+                for (const fire of absorbed) {
+                    await retireAuto(fire.id, 'absorbed', target.id);
+                }
+
+                const added: string[] = [];
+                for (const featureId of ids) {
+                    const claimedBy = claimedByProtected.get(featureId);
+                    if (claimedBy != null && claimedBy !== target.id) {
+                        continue;
+                    }
+                    if (targetExclusions.has(featureId) || targetMembers.has(featureId)) {
+                        continue;
+                    }
+                    added.push(featureId);
+                }
+                if (added.length > 0) {
+                    await trx
+                        .insertInto('fire_member')
+                        .values(
+                            added.map((feature_id) => ({
+                                fire_id: target.id,
+                                feature_id,
+                                method: 'auto',
+                                confidence: null,
+                                created_at: iso,
+                            })),
+                        )
+                        .execute();
+                    for (const featureId of added) {
+                        targetMembers.add(featureId);
+                        claimedByProtected.set(featureId, target.id);
+                    }
+                    await refreshFireMetrics(trx, target.id, at);
+                    await insertEvent(
+                        trx,
+                        target.id,
+                        'auto-members-added',
+                        { featureIds: added },
+                        null,
+                        at,
+                    );
+                    result.attached += added.length;
+                } else {
+                    result.unchanged++;
+                }
+                continue;
+            }
+
+            openClusters.push({ cluster, ids, idSet });
+        }
+
+        type Candidate = { clusterIndex: number; fireId: string; overlap: number; ratio: number };
+        const candidates: Candidate[] = [];
+        for (let index = 0; index < openClusters.length; index++) {
+            const { idSet, ids } = openClusters[index];
+            for (const fire of autoFires) {
+                if (retiredAutoIds.has(fire.id)) {
+                    continue;
+                }
+                const overlap = autoOverlap(idSet, fire.id);
+                if (overlap === 0) {
+                    continue;
+                }
+                const ratio = overlap / Math.min(ids.length, membersByFire.get(fire.id)?.size ?? 0);
+                if (ratio >= 0.5) {
+                    candidates.push({ clusterIndex: index, fireId: fire.id, overlap, ratio });
+                }
+            }
+        }
+        candidates.sort((a, b) => {
+            if (b.overlap !== a.overlap) return b.overlap - a.overlap;
+            if (b.ratio !== a.ratio) return b.ratio - a.ratio;
+            const fa = fireById.get(a.fireId);
+            const fb = fireById.get(b.fireId);
+            const createdCompare = (fa?.created_at ?? '').localeCompare(fb?.created_at ?? '');
+            return createdCompare !== 0 ? createdCompare : a.fireId.localeCompare(b.fireId);
+        });
+
+        const clusterToFire = new Map<number, string>();
+        const fireToCluster = new Map<string, number>();
+        for (const candidate of candidates) {
+            if (clusterToFire.has(candidate.clusterIndex) || fireToCluster.has(candidate.fireId)) {
+                continue;
+            }
+            clusterToFire.set(candidate.clusterIndex, candidate.fireId);
+            fireToCluster.set(candidate.fireId, candidate.clusterIndex);
+        }
+
+        for (let index = 0; index < openClusters.length; index++) {
+            const { cluster, ids, idSet } = openClusters[index];
+            const matchedId = clusterToFire.get(index);
+            let survivorId: string | null = matchedId ?? null;
+
+            if (matchedId == null) {
+                survivorId = await insertSuggestedFire(trx, cluster, ids, at);
+                result.created++;
+            } else {
+                const { added, removed } = await syncAutoMembers(trx, matchedId, ids, at);
+                const metricsDidChange = await updateMetricsIfChanged(trx, matchedId, cluster, at);
+                if (added.length > 0 || removed.length > 0) {
+                    membersByFire.set(matchedId, new Set(ids));
+                }
+                if (added.length > 0 || removed.length > 0 || metricsDidChange) {
+                    result.updated++;
+                    await insertEvent(
+                        trx,
+                        matchedId,
+                        'auto-updated',
+                        { addedFeatureIds: added, removedFeatureIds: removed },
+                        null,
+                        at,
+                    );
+                } else {
+                    result.unchanged++;
+                }
+            }
+
+            for (const fire of autoFires) {
+                if (fire.id === matchedId || retiredAutoIds.has(fire.id)) {
+                    continue;
+                }
+                if (fireToCluster.has(fire.id) && fireToCluster.get(fire.id) !== index) {
+                    continue;
+                }
+                if (autoOverlap(idSet, fire.id) > 0) {
+                    await retireAuto(fire.id, 'absorbed', survivorId);
+                }
+            }
+        }
+
+        for (const fire of autoFires) {
+            if (retiredAutoIds.has(fire.id) || fireToCluster.has(fire.id)) {
+                continue;
+            }
+            await retireAuto(fire.id, 'disappeared', null);
         }
     });
 
-    logger.info(`Seeded ${inserted} suggested fires from ${snapshots.length} snapshots`);
-    return { fires: inserted };
+    logger.info(
+        `Reconciled suggestions: ${result.created} created, ${result.updated} updated, ${result.retired} retired, ${result.attached} attached to owned fires, ${result.unchanged} unchanged.`,
+    );
+    return result;
 };
 
 export const listFires = async (filters: {
@@ -236,7 +594,7 @@ export const listFires = async (filters: {
     significance?: string;
     kind?: string;
 }): Promise<FireRow[]> => {
-    let query = db.selectFrom('fire').selectAll();
+    let query = db.selectFrom('fire').selectAll().where('retired_at', 'is', null);
     if (filters.status != null) {
         query = query.where('status', '=', filters.status);
     }
@@ -250,11 +608,21 @@ export const listFires = async (filters: {
 };
 
 export const getFireBySlug = async (slug: string): Promise<FireRow | undefined> => {
-    return await db.selectFrom('fire').selectAll().where('slug', '=', slug).executeTakeFirst();
+    return await db
+        .selectFrom('fire')
+        .selectAll()
+        .where('slug', '=', slug)
+        .where('retired_at', 'is', null)
+        .executeTakeFirst();
 };
 
 export const getFireById = async (id: string): Promise<FireRow | undefined> => {
-    return await db.selectFrom('fire').selectAll().where('id', '=', id).executeTakeFirst();
+    return await db
+        .selectFrom('fire')
+        .selectAll()
+        .where('id', '=', id)
+        .where('retired_at', 'is', null)
+        .executeTakeFirst();
 };
 
 export const getFireNames = async (fireId: string): Promise<FireNameRow[]> => {
@@ -324,8 +692,8 @@ export const getPressForFire = async (fireId: string): Promise<PressRow[]> => {
         .execute();
 };
 
-const loadSnapshotsForFire = async (fireId: string): Promise<Snapshot[]> => {
-    const rows = await db
+const loadSnapshotsForFire = async (fireId: string, exec: Exec = db): Promise<Snapshot[]> => {
+    const rows = await exec
         .selectFrom('fire_member')
         .innerJoin('feature', 'feature.id', 'fire_member.feature_id')
         .innerJoin('geometry', 'geometry.feature_id', 'feature.id')
@@ -355,13 +723,13 @@ const loadSnapshotsForFire = async (fireId: string): Promise<Snapshot[]> => {
     return snapshots;
 };
 
-const recomputeFire = async (fireId: string, at: Date): Promise<void> => {
-    const snapshots = await loadSnapshotsForFire(fireId);
+const recomputeFire = async (fireId: string, at: Date, exec: Exec = db): Promise<void> => {
+    const snapshots = await loadSnapshotsForFire(fireId, exec);
     if (snapshots.length === 0) {
         return;
     }
     const cluster = summarizeMembers(snapshots);
-    await db
+    await exec
         .updateTable('fire')
         .set({
             peak_area_km2: cluster.peakAreaKm2,
@@ -402,7 +770,7 @@ export const setPublicName = async (
 ): Promise<void> => {
     await db
         .updateTable('fire')
-        .set({ public_name: name, updated_at: at.toISOString() })
+        .set({ public_name: name, editor_owned: 1, updated_at: at.toISOString() })
         .where('id', '=', fireId)
         .execute();
 
@@ -431,7 +799,7 @@ export const setFireStatus = async (
 ): Promise<void> => {
     await db
         .updateTable('fire')
-        .set({ status, updated_at: at.toISOString() })
+        .set({ status, editor_owned: 1, updated_at: at.toISOString() })
         .where('id', '=', fireId)
         .execute();
     await insertEvent(
@@ -454,19 +822,31 @@ export const addMembers = async (
         return;
     }
     await ensureFeatureIdsExist(featureIds);
-    await db.deleteFrom('fire_member').where('feature_id', 'in', featureIds).execute();
-    await db
-        .insertInto('fire_member')
-        .values(
-            featureIds.map((feature_id) => ({
-                fire_id: fireId,
-                feature_id,
-                method: 'editor',
-                confidence: null,
-                created_at: at.toISOString(),
-            })),
-        )
-        .execute();
+    await db.transaction().execute(async (trx) => {
+        await trx
+            .updateTable('fire')
+            .set({ editor_owned: 1, updated_at: at.toISOString() })
+            .where('id', '=', fireId)
+            .execute();
+        await trx.deleteFrom('fire_member').where('feature_id', 'in', featureIds).execute();
+        await trx
+            .deleteFrom('fire_member_exclusion')
+            .where('fire_id', '=', fireId)
+            .where('feature_id', 'in', featureIds)
+            .execute();
+        await trx
+            .insertInto('fire_member')
+            .values(
+                featureIds.map((feature_id) => ({
+                    fire_id: fireId,
+                    feature_id,
+                    method: 'editor',
+                    confidence: null,
+                    created_at: at.toISOString(),
+                })),
+            )
+            .execute();
+    });
     await recomputeFire(fireId, at);
     await insertEvent(db, fireId, 'members-added', { featureIds }, actorId, at);
 };
@@ -480,11 +860,30 @@ export const removeMembers = async (
     if (featureIds.length === 0) {
         return;
     }
-    await db
-        .deleteFrom('fire_member')
-        .where('fire_id', '=', fireId)
-        .where('feature_id', 'in', featureIds)
-        .execute();
+    await db.transaction().execute(async (trx) => {
+        await trx
+            .updateTable('fire')
+            .set({ editor_owned: 1, updated_at: at.toISOString() })
+            .where('id', '=', fireId)
+            .execute();
+        await trx
+            .deleteFrom('fire_member')
+            .where('fire_id', '=', fireId)
+            .where('feature_id', 'in', featureIds)
+            .execute();
+        await trx
+            .insertInto('fire_member_exclusion')
+            .values(
+                featureIds.map((feature_id) => ({
+                    fire_id: fireId,
+                    feature_id,
+                    actor_id: actorId,
+                    created_at: at.toISOString(),
+                })),
+            )
+            .onConflict((oc) => oc.columns(['fire_id', 'feature_id']).doNothing())
+            .execute();
+    });
     await recomputeFire(fireId, at);
     await insertEvent(db, fireId, 'members-removed', { featureIds }, actorId, at);
 };
@@ -499,6 +898,11 @@ export const mergeFires = async (
     if (target == null) {
         throw new HttpError(400, `Unknown target fire: ${intoId}`);
     }
+    await db
+        .updateTable('fire')
+        .set({ editor_owned: 1, updated_at: at.toISOString() })
+        .where('id', '=', intoId)
+        .execute();
 
     const featureIds: string[] = [];
     for (const fromId of fromIds) {
@@ -511,6 +915,11 @@ export const mergeFires = async (
     }
     if (featureIds.length > 0) {
         await db.deleteFrom('fire_member').where('feature_id', 'in', featureIds).execute();
+        await db
+            .deleteFrom('fire_member_exclusion')
+            .where('fire_id', '=', intoId)
+            .where('feature_id', 'in', featureIds)
+            .execute();
         await db
             .insertInto('fire_member')
             .values(
@@ -559,6 +968,11 @@ export const splitFire = async (
 
     await db.transaction().execute(async (trx) => {
         await trx
+            .updateTable('fire')
+            .set({ editor_owned: 1, updated_at: at.toISOString() })
+            .where('id', '=', fireId)
+            .execute();
+        await trx
             .insertInto('fire')
             .values({
                 id: newId,
@@ -566,6 +980,8 @@ export const splitFire = async (
                 kind: 'fire',
                 parent_fire_id: source.parent_fire_id,
                 status: 'suggested',
+                editor_owned: 1,
+                retired_at: null,
                 significance: 'minor',
                 significance_score: 0,
                 public_name: null,
@@ -581,6 +997,18 @@ export const splitFire = async (
             .execute();
 
         await trx.deleteFrom('fire_member').where('feature_id', 'in', featureIds).execute();
+        await trx
+            .insertInto('fire_member_exclusion')
+            .values(
+                featureIds.map((feature_id) => ({
+                    fire_id: fireId,
+                    feature_id,
+                    actor_id: actorId,
+                    created_at: at.toISOString(),
+                })),
+            )
+            .onConflict((oc) => oc.columns(['fire_id', 'feature_id']).doNothing())
+            .execute();
         await trx
             .insertInto('fire_member')
             .values(

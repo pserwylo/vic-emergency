@@ -35,6 +35,14 @@ import {
 import { ingestPress } from '../press/ingest';
 import { fetchCfaSignificantFires } from '../press/cfa';
 import { HttpError } from '../errors';
+import {
+    finishJobRun,
+    latestJobRun,
+    listJobRuns,
+    pruneJobRuns,
+    runJob,
+    startJobRun,
+} from '../jobs';
 
 const app = express();
 app.use(express.json());
@@ -234,9 +242,14 @@ app.post('/api/fires/merge', async (req, res) => {
     res.json({ ok: true });
 });
 
-app.post('/api/jobs/seed', async (req, res) => {
-    const result = await seedFires();
-    res.json(result);
+app.get('/api/jobs', async (req, res) => {
+    const job = typeof req.query.job === 'string' ? req.query.job : undefined;
+    res.json(await listJobRuns(job));
+});
+
+app.get('/api/jobs/:job/latest', async (req, res) => {
+    const run = await latestJobRun(req.params.job);
+    res.json(run ?? null);
 });
 
 app.post('/api/jobs/press', async (req, res) => {
@@ -270,40 +283,81 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
     res.status(status).json({ error: message });
 });
 
+const messageOf = (error: unknown): string =>
+    error instanceof Error ? error.message : String(error);
+
 const cronMins = 10;
 CronJob.from({
     cronTime: `*/${cronMins} * * * *`,
     onTick: async function () {
+        const runId = await startJobRun('cron');
+        const summary: Record<string, unknown> = {};
+        const errors: string[] = [];
+        let geometryChanged = false;
+
         try {
             const geojson = await fetchGeojson();
-            maybeImportGeoJson(geojson);
+            const result = await maybeImportGeoJson(geojson);
+            summary.geojson = result;
+            geometryChanged = result.changed;
         } catch (e) {
-            if (e instanceof AxiosError) {
-                logger.error(`Error fetching geojson: ${e.message}`);
-            } else {
-                logger.error(`Error fetching geojson`);
-            }
+            const message =
+                e instanceof AxiosError
+                    ? `Error fetching geojson: ${e.message}`
+                    : 'Error fetching geojson';
+            logger.error(message);
+            errors.push(message);
         }
+
         try {
             const incidents = await fetchIncidents();
-            await importIncidents(incidents);
+            summary.incidents = await importIncidents(incidents);
         } catch (e) {
-            if (e instanceof AxiosError) {
-                logger.error(`Error fetching incidents: ${e.message}`);
-            } else {
-                logger.error(`Error fetching incidents`);
-            }
+            const message =
+                e instanceof AxiosError
+                    ? `Error fetching incidents: ${e.message}`
+                    : 'Error fetching incidents';
+            logger.error(message);
+            errors.push(message);
         }
+
         try {
             const weather = await fetchWeather();
-            await importWeather(weather);
+            summary.weather = await importWeather(weather);
         } catch (e) {
-            if (e instanceof AxiosError) {
-                logger.error(`Error fetching weather: ${e.message}`);
-            } else {
-                logger.error(`Error fetching weather`);
-            }
+            const message =
+                e instanceof AxiosError
+                    ? `Error fetching weather: ${e.message}`
+                    : 'Error fetching weather';
+            logger.error(message);
+            errors.push(message);
         }
+
+        if (geometryChanged) {
+            try {
+                const fires = await runJob('fires', async () => {
+                    const result = await seedFires();
+                    return { summary: result, result };
+                });
+                summary.fires = fires;
+            } catch (e) {
+                const message = messageOf(e);
+                summary.fires = { error: message };
+                errors.push(`Error reconciling fires: ${message}`);
+            }
+        } else {
+            summary.fires = { skipped: 'no geometry changes' };
+        }
+
+        await finishJobRun(
+            runId,
+            errors.length > 0 ? 'error' : 'ok',
+            summary,
+            errors.join('; ') || undefined,
+        );
+        await pruneJobRuns().catch((e: unknown) =>
+            logger.warn(`Could not prune job runs: ${messageOf(e)}`),
+        );
         logger.info(`Will check again in ${cronMins} minutes.`);
     },
     start: true,

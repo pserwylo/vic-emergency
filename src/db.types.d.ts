@@ -21,6 +21,7 @@ export interface Feature {
 
 export interface Fire {
     created_at: string;
+    editor_owned: number;
     first_seen_at: string;
     id: string;
     kind: string;
@@ -29,6 +30,7 @@ export interface Fire {
     parent_fire_id: string | null;
     peak_area_km2: number;
     public_name: string | null;
+    retired_at: string | null;
     significance: string;
     significance_score: number;
     slug: string;
@@ -55,6 +57,13 @@ export interface FireMember {
     method: string;
 }
 
+export interface FireMemberExclusion {
+    actor_id: string | null;
+    created_at: string;
+    feature_id: string;
+    fire_id: string;
+}
+
 export interface FireName {
     created_at: string;
     fire_id: string;
@@ -73,6 +82,16 @@ export interface Geometry {
 export interface ImportJob {
     created_at: string;
     hash: string;
+}
+
+export interface JobRun {
+    error: string | null;
+    finished_at: string | null;
+    id: Generated<number>;
+    job: string;
+    started_at: string;
+    status: string;
+    summary: string | null;
 }
 
 export interface Incident {
@@ -155,9 +174,11 @@ export interface DB {
     fire: Fire;
     fire_event: FireEvent;
     fire_member: FireMember;
+    fire_member_exclusion: FireMemberExclusion;
     fire_name: FireName;
     geometry: Geometry;
     import_job: ImportJob;
+    job_run: JobRun;
     incident: Incident;
     incident_version: IncidentVersion;
     press_reference: PressReference;

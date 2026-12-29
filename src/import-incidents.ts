@@ -16,4 +16,5 @@ export const importIncidents = async (incidents: Incident[], updateDate: Date = 
     if (removedIncidents.length > 0) {
         logger.info(`Incidents no longer present: ["${removedIncidents.join('", "')}"]`);
     }
+    return { incidentCount: incidents.length, removedCount: removedIncidents.length };
 };

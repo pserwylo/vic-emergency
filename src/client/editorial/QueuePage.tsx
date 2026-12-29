@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
@@ -10,8 +9,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { DataGrid } from '@mui/x-data-grid';
 import type { GridColDef, GridRowParams } from '@mui/x-data-grid';
-import { fetchFires, postSeed } from '../lib/api';
-import type { FireListItem } from '../lib/api';
+import { fetchFires, fetchLatestJobRun } from '../lib/api';
+import type { FireListItem, JobRun } from '../lib/api';
 import { formatFull } from '../lib/time';
 
 type Row = {
@@ -62,8 +61,7 @@ export function QueuePage() {
     const [fires, setFires] = useState<FireListItem[]>([]);
     const [significance, setSignificance] = useState('');
     const [status, setStatus] = useState('suggested');
-    const [busy, setBusy] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
+    const [lastRun, setLastRun] = useState<JobRun | null>(null);
 
     const load = useCallback(() => {
         fetchFires({
@@ -78,26 +76,28 @@ export function QueuePage() {
         load();
     }, [load]);
 
+    useEffect(() => {
+        fetchLatestJobRun('fires')
+            .then(setLastRun)
+            .catch(() => setLastRun(null));
+    }, []);
+
     const rows = useMemo(() => fires.map(toRow), [fires]);
 
     const onRowClick = (params: GridRowParams<Row>) => {
         navigate(`/editorial/fires/${params.row.slug}`);
     };
 
-    const recompute = async () => {
-        setBusy(true);
-        try {
-            const result = await postSeed();
-            setToast(`Regrouped ${result.fires} suggested fires`);
-            load();
-        } finally {
-            setBusy(false);
-        }
-    };
-
     return (
         <Box sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography variant="h5">Candidate fires</Typography>
+            <Stack direction="row" spacing={2} sx={{ alignItems: 'baseline' }}>
+                <Typography variant="h5">Candidate fires</Typography>
+                {lastRun?.finished_at != null && (
+                    <Typography variant="caption" color="text.secondary">
+                        Suggestions last updated {formatFull(Date.parse(lastRun.finished_at))}
+                    </Typography>
+                )}
+            </Stack>
             <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                 <TextField
                     select
@@ -128,9 +128,6 @@ export function QueuePage() {
                     <MenuItem value="merged">Merged</MenuItem>
                 </TextField>
                 <Box sx={{ flexGrow: 1 }} />
-                <Button variant="outlined" disabled={busy} onClick={recompute}>
-                    Recompute suggestions
-                </Button>
             </Stack>
             <Box sx={{ flex: 1, minHeight: 400 }}>
                 <DataGrid
@@ -147,18 +144,12 @@ export function QueuePage() {
                 />
             </Box>
             <Snackbar
-                open={toast != null}
-                autoHideDuration={4000}
-                onClose={() => setToast(null)}
-                message={toast ?? ''}
-            />
-            <Snackbar
                 open={fires.length === 0}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
             >
                 <Alert severity="info">
-                    No fires match. Run the seed job (<code>npm run fires:seed</code>) or use
-                    &ldquo;Recompute suggestions&rdquo;.
+                    No fires match. Suggestions are updated automatically when new boundaries arrive
+                    (<code>npm run fires:seed</code> for a local manual run).
                 </Alert>
             </Snackbar>
         </Box>

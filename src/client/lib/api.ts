@@ -77,6 +77,18 @@ export type FireListItem = {
     last_seen_at: string;
     created_at: string;
     updated_at: string;
+    editor_owned: number;
+    retired_at: string | null;
+};
+
+export type JobRun = {
+    id: number;
+    job: string;
+    status: string;
+    started_at: string;
+    finished_at: string | null;
+    summary: string | null;
+    error: string | null;
 };
 
 export type FireName = { text: string; source: string };
@@ -185,4 +197,9 @@ export const postMerge = (fromIds: string[], intoId: string) =>
 export const postSplit = (slug: string, featureIds: string[]) =>
     postJson<{ ok: boolean; id: string | null }>(`/api/fires/${slug}/split`, { featureIds });
 
-export const postSeed = () => postJson<{ fires: number }>(`/api/jobs/seed`, {});
+export const fetchLatestJobRun = (job: string) => getJson<JobRun | null>(`/api/jobs/${job}/latest`);
+
+export const fetchJobRuns = (job?: string) => {
+    const suffix = job == null ? '' : `?job=${encodeURIComponent(job)}`;
+    return getJson<JobRun[]>(`/api/jobs${suffix}`);
+};
