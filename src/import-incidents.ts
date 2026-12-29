@@ -8,13 +8,22 @@ import logger from './logger';
  * every 10 minutes does not accumulate full snapshots of the feed.
  */
 export const importIncidents = async (incidents: Incident[], updateDate: Date = new Date()) => {
+    let addedCount = 0;
+    let updatedCount = 0;
     for (const incident of incidents) {
-        await upsertIncident(incident, updateDate);
+        const action = await upsertIncident(incident, updateDate);
+        if (action === 'added') addedCount++;
+        if (action === 'updated') updatedCount++;
     }
 
     const removedIncidents = await deactivateMissingIncidents(incidents, updateDate);
     if (removedIncidents.length > 0) {
         logger.info(`Incidents no longer present: ["${removedIncidents.join('", "')}"]`);
     }
-    return { incidentCount: incidents.length, removedCount: removedIncidents.length };
+    return {
+        incidentCount: incidents.length,
+        addedCount,
+        updatedCount,
+        removedCount: removedIncidents.length,
+    };
 };

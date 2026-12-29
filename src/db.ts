@@ -171,29 +171,36 @@ const maybeBackfillAuthoredAt = async (
         .execute();
 };
 
+export type UpsertAction = 'added' | 'updated' | 'unchanged';
+
 export const upsertFeature = async (
     featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
     updateDate: Date,
-) => {
+): Promise<UpsertAction> => {
     const id = featureGeoJson.properties.id;
 
     const feature = await findFeature(id);
 
     if (feature === undefined) {
         await insertNewFeature(featureGeoJson, updateDate);
-    } else if (feature.removed_at != null) {
-        await reactivateFeature(feature, featureGeoJson, updateDate);
-    } else {
-        await updateExistingFeature(feature, featureGeoJson, updateDate);
+        return 'added';
     }
+    if (feature.removed_at != null) {
+        await reactivateFeature(feature, featureGeoJson, updateDate);
+        return 'added';
+    }
+    return (await updateExistingFeature(feature, featureGeoJson, updateDate))
+        ? 'updated'
+        : 'unchanged';
 };
 
 const updateExistingFeature = async (
     existingFeature: FeatureDTO,
     featureGeoJson: Feature<Geometry, EmergencyVicProperties>,
     updateDate: Date,
-) => {
+): Promise<boolean> => {
     const id = featureGeoJson.properties.id;
+    let changed = false;
     logger.debug(`Updating existing feature ${id}.`);
 
     if (existingFeature.location !== featureGeoJson.properties.location) {
@@ -207,6 +214,7 @@ const updateExistingFeature = async (
             })
             .where('id', '=', id)
             .execute();
+        changed = true;
     }
 
     await maybeBackfillAuthoredAt(existingFeature, featureGeoJson);
@@ -224,7 +232,9 @@ const updateExistingFeature = async (
 
         logger.info(`Inserting new geometry for feature ${id} (after deactivating old geometry).`);
         await insertGeometry(id, updateDate, featureGeoJson.geometry);
+        changed = true;
     }
+    return changed;
 };
 
 /**
@@ -397,13 +407,17 @@ const incidentVersionState = (incident: Incident) => ({
     resource_count: incident.resourceCount,
 });
 
-export const upsertIncident = async (incident: Incident, updateDate: Date) => {
+export const upsertIncident = async (
+    incident: Incident,
+    updateDate: Date,
+): Promise<UpsertAction> => {
     const incidentNo = incident.incidentNo;
     const existing = await findIncident(incidentNo);
     const iso = updateDate.toISOString();
 
     if (existing === undefined) {
         await insertNewIncident(incident, updateDate);
+        return 'added';
     } else if (existing.removed_at != null) {
         logger.warn(`Incident ${incidentNo} already in DB, but had been removed. Reactivating.`);
         await db
@@ -412,13 +426,14 @@ export const upsertIncident = async (incident: Incident, updateDate: Date) => {
             .where('incident_no', '=', incidentNo)
             .execute();
         await maybeInsertIncidentVersion(incident, updateDate);
+        return 'added';
     } else {
         await db
             .updateTable('incident')
             .set({ updated_at: iso })
             .where('incident_no', '=', incidentNo)
             .execute();
-        await maybeInsertIncidentVersion(incident, updateDate);
+        return (await maybeInsertIncidentVersion(incident, updateDate)) ? 'updated' : 'unchanged';
     }
 };
 
@@ -492,7 +507,10 @@ const insertNewIncident = async (incident: Incident, updateDate: Date) => {
     await insertIncidentVersion(incident.incidentNo, updateDate, incident);
 };
 
-const maybeInsertIncidentVersion = async (incident: Incident, updateDate: Date) => {
+const maybeInsertIncidentVersion = async (
+    incident: Incident,
+    updateDate: Date,
+): Promise<boolean> => {
     const incidentNo = incident.incidentNo;
     const hash = hashIncidentState(incidentVersionState(incident));
 
@@ -505,7 +523,7 @@ const maybeInsertIncidentVersion = async (incident: Incident, updateDate: Date) 
 
     if (matching != null) {
         logger.debug(`No need to update incident ${incidentNo}, already exists with hash ${hash}`);
-        return;
+        return false;
     }
 
     logger.info(
@@ -519,6 +537,7 @@ const maybeInsertIncidentVersion = async (incident: Incident, updateDate: Date) 
         .execute();
 
     await insertIncidentVersion(incidentNo, updateDate, incident);
+    return true;
 };
 
 const insertIncidentVersion = async (incidentNo: number, created: Date, incident: Incident) => {
