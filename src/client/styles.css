@@ -397,3 +397,36 @@ body {
     background: #eeeeee;
     color: #777777;
 }
+
+.change-ring-marker {
+    background: transparent;
+    border: 0;
+}
+
+.change-ring {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid #d3432a;
+    background: rgba(211, 67, 42, 0.1);
+    animation: change-ring-shrink-fade 1.6s ease-out forwards;
+}
+
+@keyframes change-ring-shrink-fade {
+    from {
+        transform: scale(1.4);
+        opacity: 0.95;
+    }
+    to {
+        transform: scale(0.72);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .change-ring {
+        animation: none;
+        opacity: 0.85;
+    }
+}

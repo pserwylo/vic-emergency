@@ -12,6 +12,9 @@ const CHANGES_PANE = 'changes';
 /** How long (in fire-history time) a changed boundary stays at full colour. */
 const RECENT_SPAN = 2 * DAY;
 const STEPS = 20;
+const RING_DURATION = 1600;
+const RING_MIN_DIAMETER = 40;
+const RING_PADDING = 16;
 
 const BASE_COLOUR = [51, 136, 255];
 const HOT_COLOUR = [211, 67, 42];
@@ -90,6 +93,8 @@ export function MapView({
     const mapRef = useRef<L.Map | null>(null);
     const layerRef = useRef<L.GeoJSON | null>(null);
     const highlightRef = useRef<L.GeoJSON | null>(null);
+    const ringMarkersRef = useRef<L.Marker[]>([]);
+    const ringTimerRef = useRef<number | null>(null);
     const selectedTimeRef = useRef(selectedTime);
     const bucketCache = useRef<Map<L.Path, number>>(new Map());
     const onBoundsChangeRef = useRef(onBoundsChange);
@@ -216,11 +221,54 @@ export function MapView({
                 changeStyle(feature?.properties?.change),
         }).addTo(map);
         highlightRef.current = layer;
+    }, [highlights]);
 
-        const bounds = layer.getBounds();
-        if (bounds.isValid()) {
-            map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
+    useEffect(() => {
+        const map = mapRef.current;
+        const clearRings = () => {
+            if (ringTimerRef.current != null) {
+                window.clearTimeout(ringTimerRef.current);
+                ringTimerRef.current = null;
+            }
+            for (const marker of ringMarkersRef.current) {
+                marker.remove();
+            }
+            ringMarkersRef.current = [];
+        };
+        clearRings();
+        if (map == null || highlights == null || highlights.features.length === 0) {
+            return clearRings;
         }
+
+        for (const feature of highlights.features) {
+            const bounds = L.geoJSON(feature).getBounds();
+            if (!bounds.isValid()) {
+                continue;
+            }
+            const northWest = map.latLngToContainerPoint(bounds.getNorthWest());
+            const southEast = map.latLngToContainerPoint(bounds.getSouthEast());
+            const diameter = Math.max(
+                RING_MIN_DIAMETER,
+                Math.hypot(southEast.x - northWest.x, southEast.y - northWest.y) + RING_PADDING,
+            );
+            const marker = L.marker(bounds.getCenter(), {
+                pane: CHANGES_PANE,
+                interactive: false,
+                keyboard: false,
+                icon: L.divIcon({
+                    className: 'change-ring-marker',
+                    html: '<div class="change-ring"></div>',
+                    iconSize: [diameter, diameter],
+                    iconAnchor: [diameter / 2, diameter / 2],
+                }),
+            }).addTo(map);
+            ringMarkersRef.current.push(marker);
+        }
+
+        if (ringMarkersRef.current.length > 0) {
+            ringTimerRef.current = window.setTimeout(clearRings, RING_DURATION);
+        }
+        return clearRings;
     }, [highlights]);
 
     return <div className="map" ref={containerRef} />;
