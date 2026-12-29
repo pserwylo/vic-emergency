@@ -1,14 +1,24 @@
 import { Kysely } from 'kysely';
 
 export async function up(db: Kysely<unknown>): Promise<void> {
-    await db.schema
-        .alterTable('fire')
-        .addColumn('editor_owned', 'integer', (col) => col.notNull().defaultTo(0))
-        .execute();
-    await db.schema.alterTable('fire').addColumn('retired_at', 'datetime').execute();
+    // SQLite migrations are not transactional here, so recover safely if a prior run was interrupted.
+    const tables = await db.introspection.getTables();
+    const fireColumns = new Set(
+        (tables.find((table) => table.name === 'fire')?.columns ?? []).map((col) => col.name),
+    );
+    if (!fireColumns.has('editor_owned')) {
+        await db.schema
+            .alterTable('fire')
+            .addColumn('editor_owned', 'integer', (col) => col.notNull().defaultTo(0))
+            .execute();
+    }
+    if (!fireColumns.has('retired_at')) {
+        await db.schema.alterTable('fire').addColumn('retired_at', 'datetime').execute();
+    }
 
     await db.schema
         .createTable('fire_member_exclusion')
+        .ifNotExists()
         .addColumn('fire_id', 'text', (col) => col.notNull())
         .addColumn('feature_id', 'text', (col) => col.notNull())
         .addColumn('actor_id', 'text')
@@ -22,6 +32,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
     await db.schema
         .createTable('job_run')
+        .ifNotExists()
         .addColumn('id', 'integer', (col) => col.autoIncrement().primaryKey())
         .addColumn('job', 'text', (col) => col.notNull())
         .addColumn('status', 'text', (col) => col.notNull())
@@ -33,6 +44,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
     await db.schema
         .createIndex('job_run_job_started_at_idx')
+        .ifNotExists()
         .on('job_run')
         .columns(['job', 'started_at'])
         .execute();
