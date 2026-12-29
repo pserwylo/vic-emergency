@@ -34,6 +34,7 @@ export const buildActivityPaths = (
     end: number,
     width: number,
     height: number,
+    step = true,
 ): ActivityPaths | null => {
     if (points.length === 0 || width <= 0 || height <= 0) {
         return null;
@@ -61,10 +62,14 @@ export const buildActivityPaths = (
 
     const yOf = (area: number) => height - (area / maxAreaKm2) * height;
     let line = `M ${format(xOf(start))} ${format(yOf(currentArea))}`;
-    for (const step of steps) {
-        const x = format(xOf(step.time));
-        line += ` L ${x} ${format(yOf(currentArea))} L ${x} ${format(yOf(step.areaKm2))}`;
-        currentArea = step.areaKm2;
+    for (const point of steps) {
+        const x = format(xOf(point.time));
+        if (step) {
+            line += ` L ${x} ${format(yOf(currentArea))} L ${x} ${format(yOf(point.areaKm2))}`;
+        } else {
+            line += ` L ${x} ${format(yOf(point.areaKm2))}`;
+        }
+        currentArea = point.areaKm2;
     }
     line += ` L ${format(xOf(safeEnd))} ${format(yOf(currentArea))}`;
     const area = `${line} L ${format(xOf(safeEnd))} ${format(height)} L ${format(xOf(start))} ${format(height)} Z`;

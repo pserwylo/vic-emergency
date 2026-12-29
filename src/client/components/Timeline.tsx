@@ -194,11 +194,11 @@ export function Timeline({
     );
 
     const detailActivity = useMemo(
-        () => buildActivityPaths(activity, viewStart, viewEnd, width, DETAIL_PLOT_HEIGHT),
+        () => buildActivityPaths(activity, viewStart, viewEnd, width, DETAIL_PLOT_HEIGHT, false),
         [activity, viewStart, viewEnd, width],
     );
     const overviewActivity = useMemo(
-        () => buildActivityPaths(activity, fullStart, fullEnd, width, OVERVIEW_PLOT_HEIGHT),
+        () => buildActivityPaths(activity, fullStart, fullEnd, width, OVERVIEW_PLOT_HEIGHT, false),
         [activity, fullStart, fullEnd, width],
     );
 

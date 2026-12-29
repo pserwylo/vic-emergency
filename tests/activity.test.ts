@@ -46,12 +46,19 @@ beforeEach(async () => {
 });
 
 describe('activity series', () => {
-    it('sweeps active geometry area across creation and removal events', async () => {
+    it('aggregates daily reported burn area and smooths the series', async () => {
         await insertGeometry({
             featureId: 'f1',
             hash: 'h1',
             areaKm2: 100,
             createdAt: '2026-01-01T00:00:00.000Z',
+            removedAt: '2026-01-03T00:00:00.000Z',
+        });
+        await insertGeometry({
+            featureId: 'f1',
+            hash: 'h1-again',
+            areaKm2: 80,
+            createdAt: '2026-01-01T06:00:00.000Z',
             removedAt: '2026-01-03T00:00:00.000Z',
         });
         await insertGeometry({
@@ -62,14 +69,15 @@ describe('activity series', () => {
             removedAt: null,
         });
 
-        const series = await getActivitySeries();
-        expect(series).toEqual([
+        const daily = await getActivitySeries(1);
+        expect(daily).toEqual([
             { at: '2026-01-01T00:00:00.000Z', areaKm2: 100 },
-            { at: '2026-01-02T00:00:00.000Z', areaKm2: 150 },
-            { at: '2026-01-03T00:00:00.000Z', areaKm2: 50 },
+            { at: '2026-01-02T00:00:00.000Z', areaKm2: 50 },
+            { at: '2026-01-03T00:00:00.000Z', areaKm2: 0 },
         ]);
 
+        const smoothed = await getActivitySeries();
         const response = await request(app).get('/api/features/activity').expect(200);
-        expect(response.body).toEqual(series);
+        expect(response.body).toEqual(smoothed);
     });
 });
