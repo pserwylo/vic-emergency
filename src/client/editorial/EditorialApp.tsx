@@ -134,7 +134,7 @@ export default function EditorialApp() {
         if (path === '/manage/account') {
             return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Account' }];
         }
-        return [{ label: 'Vic Fires' }];
+        return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Candidate fires' }];
     })();
 
     const drawer = (
