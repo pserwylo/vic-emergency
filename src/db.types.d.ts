@@ -94,6 +94,23 @@ export interface JobRun {
     summary: string | null;
 }
 
+export interface Session {
+    created_at: string;
+    last_seen_at: string;
+    token_hash: string;
+    user_id: string;
+}
+
+export interface User {
+    created_at: string;
+    disabled_at: string | null;
+    id: string;
+    password_hash: string;
+    role: string;
+    updated_at: string;
+    username: string;
+}
+
 export interface Incident {
     agency: string | null;
     created_at: string;
@@ -179,6 +196,8 @@ export interface DB {
     geometry: Geometry;
     import_job: ImportJob;
     job_run: JobRun;
+    session: Session;
+    user: User;
     incident: Incident;
     incident_version: IncidentVersion;
     press_reference: PressReference;

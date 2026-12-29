@@ -1,5 +1,4 @@
 import type { FeatureCollection } from 'geojson';
-import { getActorHandle } from './actor';
 
 export async function fetchTimepoints(): Promise<number[]> {
     const response = await fetch('/api/features/dates');
@@ -151,11 +150,20 @@ async function getJson<T>(url: string): Promise<T> {
 async function postJson<T>(url: string, body: unknown): Promise<T> {
     const response = await fetch(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-actor-handle': getActorHandle() },
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
     });
     if (!response.ok) {
-        throw new Error(`Request failed (${response.status}): ${url}`);
+        let message = `Request failed (${response.status}): ${url}`;
+        try {
+            const parsed = (await response.json()) as { error?: unknown };
+            if (typeof parsed.error === 'string') {
+                message = parsed.error;
+            }
+        } catch {
+            /* keep generic message */
+        }
+        throw new Error(message);
     }
     return (await response.json()) as T;
 }
@@ -203,3 +211,36 @@ export const fetchJobRuns = (job?: string) => {
     const suffix = job == null ? '' : `?job=${encodeURIComponent(job)}`;
     return getJson<JobRun[]>(`/api/jobs${suffix}`);
 };
+
+export type AuthUser = {
+    id: string;
+    username: string;
+    role: 'editor' | 'admin';
+    disabled_at: string | null;
+    created_at: string;
+    updated_at: string;
+};
+
+export const fetchMe = () => getJson<{ user: AuthUser | null }>('/api/auth/me');
+
+export const login = (username: string, password: string) =>
+    postJson<{ user: AuthUser }>('/api/auth/login', { username, password });
+
+export const logout = () => postJson<{ ok: boolean }>('/api/auth/logout', {});
+
+export const changePassword = (currentPassword: string, newPassword: string) =>
+    postJson<{ ok: boolean }>('/api/auth/password', { currentPassword, newPassword });
+
+export const fetchUsers = () => getJson<AuthUser[]>('/api/users');
+
+export const createUser = (username: string, password: string, role: 'editor' | 'admin') =>
+    postJson<AuthUser>('/api/users', { username, password, role });
+
+export const resetUserPassword = (userId: string, password: string) =>
+    postJson<{ ok: boolean }>(`/api/users/${userId}/password`, { password });
+
+export const setUserRole = (userId: string, role: 'editor' | 'admin') =>
+    postJson<AuthUser>(`/api/users/${userId}/role`, { role });
+
+export const setUserDisabled = (userId: string, disabled: boolean) =>
+    postJson<AuthUser>(`/api/users/${userId}/disabled`, { disabled });

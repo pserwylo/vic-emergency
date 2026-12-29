@@ -9,8 +9,10 @@ import { WeatherObservation, WeatherStation } from './fetch-weather';
 import { hashGeometry, hashIncidentState } from './hash-geojson';
 import logger from './logger';
 
+const databasePath = process.env.VIC_DB_PATH ?? path.join(__dirname, '..', 'data.sqlite');
+
 const dialect = new SqliteDialect({
-    database: new SQLite(path.join(__dirname, '..', 'data.sqlite')),
+    database: new SQLite(databasePath),
 });
 
 // Database interface is passed to Kysely's constructor, and from now on, Kysely
