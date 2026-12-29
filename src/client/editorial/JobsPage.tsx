@@ -114,7 +114,7 @@ const formatFires = (value: unknown): string => {
 };
 
 const columns: GridColDef<Row>[] = [
-    { field: 'job', headerName: 'Job', width: 90 },
+    { field: 'job', headerName: 'Activity', width: 110 },
     { field: 'status', headerName: 'Status', width: 90 },
     {
         field: 'startedAt',
@@ -142,16 +142,17 @@ const toRow = (run: JobRun): Row => {
     const finished = run.finished_at == null ? null : Date.parse(run.finished_at);
     const summary = parseSummary(run.summary);
     const isFireJob = run.job === 'fires';
+    const jobLabel = run.job === 'cron' ? 'Feed sync' : isFireJob ? 'Suggestions' : run.job;
     return {
         id: run.id,
-        job: run.job,
+        job: jobLabel,
         status: run.status,
         startedAt: started,
         duration: finished == null ? null : finished - started,
         geometry: isFireJob ? '' : formatGeometry(summary?.geojson),
         incidents: isFireJob ? '' : formatIncidents(summary?.incidents),
         weather: isFireJob ? '' : formatWeather(summary?.weather),
-        fires: formatFires(isFireJob ? summary : summary?.fires),
+        fires: isFireJob ? formatFires(summary) : '',
         error: run.error,
     };
 };
@@ -173,14 +174,14 @@ export function JobsPage() {
                 <TextField
                     select
                     size="small"
-                    label="Job"
+                    label="Activity"
                     value={job}
                     onChange={(e) => setJob(e.target.value)}
                     sx={{ width: 160 }}
                 >
                     <MenuItem value="">All</MenuItem>
-                    <MenuItem value="cron">Cron</MenuItem>
-                    <MenuItem value="fires">Fires</MenuItem>
+                    <MenuItem value="cron">Feed sync</MenuItem>
+                    <MenuItem value="fires">Suggestions</MenuItem>
                 </TextField>
             </Stack>
             {runs.length === 0 ? (
