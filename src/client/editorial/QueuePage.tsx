@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
-import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -129,29 +128,24 @@ export function QueuePage() {
                 </TextField>
                 <Box sx={{ flexGrow: 1 }} />
             </Stack>
-            <Box sx={{ flex: 1, minHeight: 400 }}>
-                <DataGrid
-                    rows={rows}
-                    columns={columns}
-                    density="compact"
-                    disableRowSelectionOnClick
-                    onRowClick={onRowClick}
-                    pageSizeOptions={[25, 50, 100]}
-                    initialState={{
-                        pagination: { paginationModel: { pageSize: 50 } },
-                        sorting: { sortModel: [{ field: 'score', sort: 'desc' }] },
-                    }}
-                />
-            </Box>
-            <Snackbar
-                open={fires.length === 0}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-            >
-                <Alert severity="info">
-                    No fires match. Suggestions are updated automatically when new boundaries arrive
-                    (<code>npm run fires:seed</code> for a local manual run).
-                </Alert>
-            </Snackbar>
+            {fires.length === 0 ? (
+                <Alert severity="info">No fires match the current filters.</Alert>
+            ) : (
+                <Box sx={{ flex: 1, minHeight: 400 }}>
+                    <DataGrid
+                        rows={rows}
+                        columns={columns}
+                        density="compact"
+                        disableRowSelectionOnClick
+                        onRowClick={onRowClick}
+                        pageSizeOptions={[25, 50, 100]}
+                        initialState={{
+                            pagination: { paginationModel: { pageSize: 50 } },
+                            sorting: { sortModel: [{ field: 'score', sort: 'desc' }] },
+                        }}
+                    />
+                </Box>
+            )}
         </Box>
     );
 }

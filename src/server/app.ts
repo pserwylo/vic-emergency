@@ -287,9 +287,12 @@ const messageOf = (error: unknown): string =>
     error instanceof Error ? error.message : String(error);
 
 const cronMins = 10;
+let firstTick = true;
 CronJob.from({
     cronTime: `*/${cronMins} * * * *`,
     onTick: async function () {
+        const startupPass = firstTick;
+        firstTick = false;
         const runId = await startJobRun('cron');
         const summary: Record<string, unknown> = {};
         const errors: string[] = [];
@@ -333,7 +336,7 @@ CronJob.from({
             errors.push(message);
         }
 
-        if (geometryChanged) {
+        if (geometryChanged || startupPass) {
             try {
                 const fires = await runJob('fires', async () => {
                     const result = await seedFires();
@@ -361,6 +364,8 @@ CronJob.from({
         logger.info(`Will check again in ${cronMins} minutes.`);
     },
     start: true,
+    runOnInit: true,
+    waitForCompletion: true,
     timeZone: 'Australia/Melbourne',
 });
 
