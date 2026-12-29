@@ -7,7 +7,7 @@ import { MapView } from '../components/MapView';
 import { TimeCard } from '../components/TimeCard';
 import { useFireSnapshot } from '../components/useFireSnapshot';
 import { useWeather } from '../components/useWeather';
-import { fetchFire, fetchFireGeojson, fetchFireMembers } from '../lib/api';
+import { fetchFire, fetchFireGeojson, fetchFireMembers, fetchMe } from '../lib/api';
 import { memberAuthoredAt } from '../lib/api';
 import type { FireDetail, FireMember } from '../lib/api';
 import type { BBox } from '../lib/url';
@@ -60,6 +60,7 @@ export function FirePage() {
     const [collection, setCollection] = useState<FeatureCollection | null>(null);
     const [members, setMembers] = useState<FireMember[]>([]);
     const [error, setError] = useState<string | null>(null);
+    const [canEdit, setCanEdit] = useState(false);
     const [cursor, setCursor] = useState<number | null>(null);
     const [playing, setPlaying] = useState(() => initial?.playing ?? false);
     const [loop, setLoop] = useState(() => initial?.loop ?? false);
@@ -72,6 +73,12 @@ export function FirePage() {
     useEffect(() => {
         cursorRef.current = cursor;
     }, [cursor]);
+
+    useEffect(() => {
+        fetchMe()
+            .then((result) => setCanEdit(result.user != null))
+            .catch(() => setCanEdit(false));
+    }, []);
 
     useEffect(() => {
         Promise.all([fetchFire(slug), fetchFireGeojson(slug), fetchFireMembers(slug)])
@@ -211,9 +218,11 @@ export function FirePage() {
                     </p>
                 </div>
                 <div className="fire-page__actions">
-                    <Link className="fire-page__link" to={`/editorial/fires/${fire.slug}`}>
-                        Open in editorial
-                    </Link>
+                    {canEdit && (
+                        <Link className="fire-page__link" to={`/manage/fires/${fire.slug}`}>
+                            Edit fire
+                        </Link>
+                    )}
                     <button
                         type="button"
                         className="fire-page__link"

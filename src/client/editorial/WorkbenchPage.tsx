@@ -87,7 +87,11 @@ const largestFeatureBounds = (collection: FeatureCollection): BBox | null => {
     return best?.bounds ?? null;
 };
 
-export function WorkbenchPage() {
+export function WorkbenchPage({
+    onFireNameChange,
+}: {
+    onFireNameChange?: (name: string | null) => void;
+} = {}) {
     const { slug = '' } = useParams();
     const navigate = useNavigate();
 
@@ -111,6 +115,12 @@ export function WorkbenchPage() {
                     (a, b) => Date.parse(memberAuthoredAt(a)) - Date.parse(memberAuthoredAt(b)),
                 );
                 setFire(detail);
+                onFireNameChange?.(
+                    detail.public_name ??
+                        detail.official_name ??
+                        detail.names[0]?.text ??
+                        detail.slug,
+                );
                 setCollection(geojson);
                 setMembers(sorted);
                 setName(detail.public_name ?? '');
@@ -121,8 +131,11 @@ export function WorkbenchPage() {
                         : null,
                 );
             })
-            .catch(() => setFire(null));
-    }, [slug]);
+            .catch(() => {
+                setFire(null);
+                onFireNameChange?.(null);
+            });
+    }, [slug, onFireNameChange]);
 
     useEffect(() => {
         load();
@@ -203,7 +216,7 @@ export function WorkbenchPage() {
         await postMerge([fire.id], mergeTarget.id);
         setMergeOpen(false);
         setToast(`Merged into ${mergeTarget.public_name ?? mergeTarget.slug}`);
-        navigate(`/editorial/fires/${mergeTarget.slug}`);
+        navigate(`/manage/fires/${mergeTarget.slug}`);
     };
 
     return (

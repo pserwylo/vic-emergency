@@ -403,7 +403,7 @@ export const createApp = (): express.Express => {
             next();
             return;
         }
-        if (req.path.startsWith('/editorial')) {
+        if (req.path.startsWith('/manage')) {
             res.setHeader('X-Robots-Tag', 'noindex');
         }
         res.sendFile(path.join(__dirname, '..', '..', 'dist', 'client', 'index.html'));

@@ -56,7 +56,7 @@ export function NotificationBell() {
             }));
             void markNotificationRead(item.id).catch(load);
         }
-        navigate(`/editorial/fires/${item.slug}`);
+        navigate(`/manage/fires/${item.slug}`);
     };
 
     const dismiss = (item: NotificationItem) => {

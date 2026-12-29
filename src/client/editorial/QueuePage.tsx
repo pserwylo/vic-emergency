@@ -111,7 +111,7 @@ export function QueuePage() {
     const rows = useMemo(() => fires.map(toRow), [fires]);
 
     const onRowClick = (params: GridRowParams<Row>) => {
-        navigate(`/editorial/fires/${params.row.slug}`);
+        navigate(`/manage/fires/${params.row.slug}`);
     };
 
     return (

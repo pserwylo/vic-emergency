@@ -33,7 +33,7 @@ export function LoginPage({ onLogin }: { onLogin: (user: AuthUser) => void }) {
         <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
             <Paper component="form" onSubmit={submit} sx={{ p: 3, width: 340 }} elevation={2}>
                 <Stack spacing={2}>
-                    <Typography variant="h5">Editorial sign in</Typography>
+                    <Typography variant="h5">Fire management sign in</Typography>
                     {error != null && <Alert severity="error">{error}</Alert>}
                     <TextField
                         label="Username"
