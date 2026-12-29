@@ -119,29 +119,36 @@ export function NotificationBell() {
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
             >
                 <Box sx={{ width: 360, maxWidth: '90vw', maxHeight: 440, overflow: 'auto', py: 1 }}>
-                    <Typography variant="overline" sx={{ px: 2 }}>
-                        Unread
-                    </Typography>
-                    {data.unread.length === 0 ? (
-                        <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1 }}>
-                            Nothing unread.
+                    {data.unread.length === 0 && data.recent.length === 0 ? (
+                        <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
+                            No notifications yet.
                         </Typography>
                     ) : (
-                        <List dense disablePadding>
-                            {renderItems(data.unread, true)}
-                        </List>
-                    )}
-                    <Typography variant="overline" sx={{ px: 2, pt: 1 }}>
-                        Recent
-                    </Typography>
-                    {data.recent.length === 0 ? (
-                        <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1 }}>
-                            No recent notifications.
-                        </Typography>
-                    ) : (
-                        <List dense disablePadding>
-                            {renderItems(data.recent, false)}
-                        </List>
+                        <>
+                            {data.unread.length > 0 && (
+                                <>
+                                    <Typography variant="overline" sx={{ px: 2 }}>
+                                        Unread
+                                    </Typography>
+                                    <List dense disablePadding>
+                                        {renderItems(data.unread, true)}
+                                    </List>
+                                </>
+                            )}
+                            {data.recent.length > 0 && (
+                                <>
+                                    <Typography
+                                        variant="overline"
+                                        sx={{ px: 2, pt: data.unread.length > 0 ? 1 : 0 }}
+                                    >
+                                        Recent
+                                    </Typography>
+                                    <List dense disablePadding>
+                                        {renderItems(data.recent, false)}
+                                    </List>
+                                </>
+                            )}
+                        </>
                     )}
                 </Box>
             </Popover>
