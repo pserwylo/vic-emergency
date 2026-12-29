@@ -1,5 +1,5 @@
 import SQLite from 'better-sqlite3';
-import { Kysely, SqliteDialect } from 'kysely';
+import { Kysely, sql, SqliteDialect } from 'kysely';
 import { Migrator } from 'kysely/migration';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DB } from '../src/db.types';
@@ -8,6 +8,10 @@ import { runMigrations } from '../src/migrate';
 
 const oldMigrations = Object.fromEntries(
     Object.entries(migrations).filter(([name]) => !name.startsWith('2026-12-29')),
+);
+
+const preAreaMigrations = Object.fromEntries(
+    Object.entries(migrations).filter(([name]) => name !== '2026-12-29 03-00-00 geometry-area'),
 );
 
 const createDatabase = () =>
@@ -58,5 +62,45 @@ describe('migrations', () => {
             .find((table) => table.name === 'fire')
             ?.columns.map((column) => column.name);
         expect(fireColumns).toEqual(expect.arrayContaining(['editor_owned', 'retired_at']));
+    });
+
+    it('backfills geometry area for existing rows', async () => {
+        const database = createDatabase();
+        databases.push(database);
+
+        const migrator = new Migrator({
+            db: database,
+            provider: { getMigrations: async () => preAreaMigrations },
+        });
+        const { error } = await migrator.migrateToLatest();
+        expect(error).toBeUndefined();
+
+        const polygon = JSON.stringify({
+            type: 'Polygon',
+            coordinates: [
+                [
+                    [146.8, -36.1],
+                    [146.9, -36.1],
+                    [146.9, -36.2],
+                    [146.8, -36.2],
+                    [146.8, -36.1],
+                ],
+            ],
+        });
+        await sql`
+            insert into feature (id, location, created_at, updated_at)
+            values ('f1', 'Test Fire', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+        `.execute(database);
+        await sql`
+            insert into geometry (feature_id, hash, geometry, created_at)
+            values ('f1', 'h1', ${polygon}, '2026-01-01T00:00:00.000Z')
+        `.execute(database);
+
+        await runMigrations(database);
+
+        const row = await sql<{ area_km2: number }>`
+            select area_km2 from geometry where feature_id = 'f1' and hash = 'h1'
+        `.execute(database);
+        expect(row.rows[0]?.area_km2).toBeGreaterThan(0);
     });
 });

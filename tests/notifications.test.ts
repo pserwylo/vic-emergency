@@ -35,6 +35,7 @@ const insertSnapshot = async (id: string, createdAt: Date) => {
             feature_id: id,
             hash: `hash-${id}`,
             geometry: polygon,
+            area_km2: 100,
             created_at: iso,
             removed_at: null,
         })

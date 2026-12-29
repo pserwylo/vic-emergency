@@ -4,7 +4,7 @@ import type { FireMember } from '../lib/api';
 import { memberAuthoredAt } from '../lib/api';
 import { unionOverlappingFeatures } from '../lib/union';
 
-type FireProperties = { featureId?: string; changedAt?: string };
+type FireProperties = { featureId?: string; changedAt?: string; areaKm2?: number };
 
 /** Bounding-box area of a geometry, used only to tell the fire's main body from tiny fragments. */
 function bboxArea(geometry: Geometry | null): number | null {
@@ -53,6 +53,39 @@ function bboxArea(geometry: Geometry | null): number | null {
  * stray fragment. Overlapping members are unioned so translucent fills do not stack; disjoint
  * members keep their own `changedAt` so the map can still shade them by recency.
  */
+const visibleIdsAt = (
+    members: FireMember[],
+    sizes: Map<string, number>,
+    cursor: number,
+): string[] => {
+    const peak = members.reduce(
+        (max, member) => Math.max(max, sizes.get(member.feature_id) ?? 0),
+        0,
+    );
+    const substantial = peak * 0.1;
+    const visible = new Set<string>();
+    let footprint: string | null = null;
+    let footprintAt = -Infinity;
+    for (const member of members) {
+        const created = Date.parse(memberAuthoredAt(member));
+        if (created > cursor) {
+            continue;
+        }
+        const removed = member.removed_at == null ? Infinity : Date.parse(member.removed_at);
+        if (cursor < removed) {
+            visible.add(member.feature_id);
+        }
+        if ((sizes.get(member.feature_id) ?? 0) >= substantial && created >= footprintAt) {
+            footprint = member.feature_id;
+            footprintAt = created;
+        }
+    }
+    if (footprint != null) {
+        visible.add(footprint);
+    }
+    return [...visible].sort();
+};
+
 export function useFireSnapshot(
     source: FeatureCollection | null,
     members: FireMember[],
@@ -66,8 +99,12 @@ export function useFireSnapshot(
     const sizes = useMemo(() => {
         const map = new Map<string, number>();
         for (const feature of source?.features ?? []) {
-            const id = (feature.properties as FireProperties | null)?.featureId;
-            const area = bboxArea(feature.geometry);
+            const properties = feature.properties as FireProperties | null;
+            const id = properties?.featureId;
+            const area =
+                typeof properties?.areaKm2 === 'number'
+                    ? properties.areaKm2
+                    : bboxArea(feature.geometry);
             if (id != null && area != null) {
                 map.set(id, area);
             }
@@ -79,33 +116,20 @@ export function useFireSnapshot(
         if (cursor == null) {
             return '';
         }
-        const peak = members.reduce(
-            (max, member) => Math.max(max, sizes.get(member.feature_id) ?? 0),
-            0,
-        );
-        const substantial = peak * 0.1;
-        const visible = new Set<string>();
-        let footprint: string | null = null;
-        let footprintAt = -Infinity;
-        for (const member of members) {
-            const created = Date.parse(memberAuthoredAt(member));
-            if (created > cursor) {
-                continue;
-            }
-            const removed = member.removed_at == null ? Infinity : Date.parse(member.removed_at);
-            if (cursor < removed) {
-                visible.add(member.feature_id);
-            }
-            if ((sizes.get(member.feature_id) ?? 0) >= substantial && created >= footprintAt) {
-                footprint = member.feature_id;
-                footprintAt = created;
-            }
-        }
-        if (footprint != null) {
-            visible.add(footprint);
-        }
-        return [...visible].sort().join('|');
+        return visibleIdsAt(members, sizes, cursor).join('|');
     }, [members, cursor, sizes]);
+
+    const activity = useMemo(
+        () =>
+            times.map((time) => ({
+                time,
+                areaKm2: visibleIdsAt(members, sizes, time).reduce(
+                    (sum, id) => sum + (sizes.get(id) ?? 0),
+                    0,
+                ),
+            })),
+        [times, members, sizes],
+    );
 
     const snapshot = useMemo<FeatureCollection>(() => {
         if (source == null || visibleKey === '') {
@@ -118,5 +142,5 @@ export function useFireSnapshot(
         return unionOverlappingFeatures({ type: 'FeatureCollection', features });
     }, [source, visibleKey]);
 
-    return { times, snapshot };
+    return { times, snapshot, activity };
 }

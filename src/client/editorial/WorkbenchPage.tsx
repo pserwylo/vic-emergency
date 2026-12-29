@@ -148,7 +148,7 @@ export function WorkbenchPage({
             .catch(() => setOtherFires([]));
     }, []);
 
-    const { times, snapshot } = useFireSnapshot(collection, members, cursor);
+    const { times, snapshot, activity } = useFireSnapshot(collection, members, cursor);
 
     if (fire == null || cursor == null) {
         return <Box sx={{ p: 3 }}>Loading fire…</Box>;
@@ -366,7 +366,12 @@ export function WorkbenchPage({
                             Next ▶
                         </Button>
                     </Stack>
-                    <FireSlider times={times} value={cursor} onChange={setCursor} />
+                    <FireSlider
+                        times={times}
+                        value={cursor}
+                        onChange={setCursor}
+                        activity={activity}
+                    />
                 </Box>
 
                 <Box>

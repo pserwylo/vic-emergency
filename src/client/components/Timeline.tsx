@@ -11,10 +11,15 @@ import {
     formatTime,
     nearestTimepoint,
 } from '../lib/time';
+import { buildActivityPaths } from '../lib/activity';
+import type { ActivityPoint } from '../lib/activity';
 
 const DETAIL_HEIGHT = 128;
 const OVERVIEW_HEIGHT = 42;
 const LABEL_ROW = 16;
+const DETAIL_PLOT_TOP = LABEL_ROW + 6;
+const DETAIL_PLOT_HEIGHT = DETAIL_HEIGHT - DETAIL_PLOT_TOP - 2;
+const OVERVIEW_PLOT_HEIGHT = OVERVIEW_HEIGHT - 16;
 const ACTIVITY_COLOUR = '#d3432a';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -84,6 +89,7 @@ function useElementWidth() {
 
 type TimelineProps = {
     timepoints: number[];
+    activity: ActivityPoint[];
     selectedTime: number;
     viewRange: [number, number];
     playing: boolean;
@@ -99,6 +105,7 @@ type TimelineProps = {
 
 export function Timeline({
     timepoints,
+    activity,
     selectedTime,
     viewRange,
     playing,
@@ -184,6 +191,15 @@ export function Timeline({
     const visibleTimepoints = useMemo(
         () => timepoints.filter((t) => t >= viewStart && t <= viewEnd),
         [timepoints, viewStart, viewEnd],
+    );
+
+    const detailActivity = useMemo(
+        () => buildActivityPaths(activity, viewStart, viewEnd, width, DETAIL_PLOT_HEIGHT),
+        [activity, viewStart, viewEnd, width],
+    );
+    const overviewActivity = useMemo(
+        () => buildActivityPaths(activity, fullStart, fullEnd, width, OVERVIEW_PLOT_HEIGHT),
+        [activity, fullStart, fullEnd, width],
     );
 
     const updateViewAround = useCallback(
@@ -367,6 +383,21 @@ export function Timeline({
                     style={{ touchAction: 'none' }}
                 >
                     <rect x={0} y={0} width={width} height={DETAIL_HEIGHT} fill="#ffffff" />
+                    {detailActivity != null && (
+                        <g transform={`translate(0, ${DETAIL_PLOT_TOP})`}>
+                            <path
+                                d={detailActivity.area}
+                                fill={ACTIVITY_COLOUR}
+                                fillOpacity={0.18}
+                            />
+                            <path
+                                d={detailActivity.line}
+                                fill="none"
+                                stroke={ACTIVITY_COLOUR}
+                                strokeWidth={1.5}
+                            />
+                        </g>
+                    )}
                     {detailTicks.map((tick) => (
                         <line
                             key={tick.time}
@@ -397,9 +428,9 @@ export function Timeline({
                             x1={detailX(time)}
                             x2={detailX(time)}
                             y1={DETAIL_HEIGHT}
-                            y2={DETAIL_HEIGHT - 46}
+                            y2={DETAIL_HEIGHT - (detailActivity != null ? 8 : 46)}
                             stroke={ACTIVITY_COLOUR}
-                            strokeOpacity={0.55}
+                            strokeOpacity={detailActivity != null ? 0.25 : 0.55}
                         />
                     ))}
                     {playheadVisible && (
@@ -453,6 +484,21 @@ export function Timeline({
                         fill={ACTIVITY_COLOUR}
                         fillOpacity={0.06}
                     />
+                    {overviewActivity != null && (
+                        <g>
+                            <path
+                                d={overviewActivity.area}
+                                fill={ACTIVITY_COLOUR}
+                                fillOpacity={0.16}
+                            />
+                            <path
+                                d={overviewActivity.line}
+                                fill="none"
+                                stroke={ACTIVITY_COLOUR}
+                                strokeWidth={1.5}
+                            />
+                        </g>
+                    )}
                     {overviewTicks.map((tick) => (
                         <line
                             key={tick.time}
@@ -469,9 +515,9 @@ export function Timeline({
                             x1={overviewX(time)}
                             x2={overviewX(time)}
                             y1={OVERVIEW_HEIGHT}
-                            y2={OVERVIEW_HEIGHT - 22}
+                            y2={OVERVIEW_HEIGHT - (overviewActivity != null ? 6 : 22)}
                             stroke={ACTIVITY_COLOUR}
-                            strokeOpacity={0.5}
+                            strokeOpacity={overviewActivity != null ? 0.22 : 0.5}
                         />
                     ))}
                     {overviewTicks.map(

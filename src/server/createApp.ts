@@ -25,6 +25,7 @@ import {
 } from '../fires/store';
 import { ingestPress } from '../press/ingest';
 import { fetchCfaSignificantFires } from '../press/cfa';
+import { getActivitySeries } from '../activity';
 import { HttpError } from '../errors';
 import { latestJobRun, listJobRuns } from '../jobs';
 import { dismissNotification, listNotifications, markNotificationRead } from '../notifications';
@@ -156,6 +157,10 @@ export const createApp = (): express.Express => {
         res.json(timePoints.map((d) => d.toISOString()));
     });
 
+    app.get('/api/features/activity', async (_req, res) => {
+        res.json(await getActivitySeries());
+    });
+
     app.get('/api/features/:date/geojson', async (req, res) => {
         const date = new Date(req.params.date);
         const geoJson = await fetchGeoJson(date);
@@ -261,6 +266,7 @@ export const createApp = (): express.Express => {
                     featureId: row.featureId,
                     location: row.location,
                     changedAt: row.authoredAt ?? row.createdAt,
+                    areaKm2: row.areaKm2,
                 },
                 geometry,
             };

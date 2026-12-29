@@ -72,6 +72,7 @@ export interface FireName {
 }
 
 export interface Geometry {
+    area_km2: number;
     created_at: string;
     feature_id: string;
     geometry: string;

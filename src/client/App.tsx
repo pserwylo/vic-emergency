@@ -4,7 +4,8 @@ import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
 import { TimeCard } from './components/TimeCard';
 import { useWeather } from './components/useWeather';
-import { fetchChanges, fetchFeatureCollection, fetchTimepoints } from './lib/api';
+import { fetchActivity, fetchChanges, fetchFeatureCollection, fetchTimepoints } from './lib/api';
+import type { ActivityPoint } from './lib/activity';
 import { unionOverlappingFeatures } from './lib/union';
 import { MIN_SPAN, SPEEDS, clamp, resolveTimepoint } from './lib/time';
 import type { BBox } from './lib/url';
@@ -13,6 +14,7 @@ import { parseShareState, serializeShareState } from './lib/url';
 export function App() {
     const [initial] = useState(() => parseShareState(window.location.search));
     const [timepoints, setTimepoints] = useState<number[] | null>(null);
+    const [activity, setActivity] = useState<ActivityPoint[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [selectedTime, setSelectedTime] = useState<number | null>(null);
     const [viewRange, setViewRange] = useState<[number, number] | null>(null);
@@ -41,6 +43,12 @@ export function App() {
     useEffect(() => {
         selectedTimeRef.current = selectedTime;
     }, [selectedTime]);
+
+    useEffect(() => {
+        fetchActivity()
+            .then(setActivity)
+            .catch(() => setActivity([]));
+    }, []);
 
     useEffect(() => {
         fetchTimepoints()
@@ -271,6 +279,7 @@ export function App() {
             </div>
             <Timeline
                 timepoints={timepoints}
+                activity={activity}
                 selectedTime={selectedTime}
                 viewRange={viewRange}
                 playing={playing}

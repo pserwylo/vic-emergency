@@ -7,6 +7,7 @@ import { EmergencyVicProperties } from './fetch-geojson';
 import { Incident } from './fetch-incidents';
 import { WeatherObservation, WeatherStation } from './fetch-weather';
 import { hashGeometry, hashIncidentState } from './hash-geojson';
+import { geometryMetrics } from './fires/geometry';
 import logger from './logger';
 
 const databasePath = process.env.VIC_DB_PATH ?? path.join(__dirname, '..', 'data.sqlite');
@@ -329,6 +330,7 @@ const deactivateGeometryForFeature = async (id: string, updateDate: Date) => {
 
 const insertGeometry = async (featureId: string, created: Date, geometry: Geometry) => {
     const hash = hashGeometry(geometry);
+    const areaKm2 = geometryMetrics(geometry)?.areaKm2 ?? 0;
     await db
         .insertInto('geometry')
         .values({
@@ -336,6 +338,7 @@ const insertGeometry = async (featureId: string, created: Date, geometry: Geomet
             hash,
             created_at: created.toISOString(),
             geometry: JSON.stringify(geometry),
+            area_km2: areaKm2,
         })
         .execute();
 };

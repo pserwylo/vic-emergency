@@ -7,6 +7,7 @@ import * as weatherHistory from './migrations/2026-12-27 22-00-00 weather-histor
 import * as cronReconcile from './migrations/2026-12-29 00-00-00 cron-reconcile';
 import * as auth from './migrations/2026-12-29 01-00-00 auth';
 import * as notifications from './migrations/2026-12-29 02-00-00 notifications';
+import * as geometryArea from './migrations/2026-12-29 03-00-00 geometry-area';
 
 export const migrations = {
     '2025-01-11 22-50-00 initial': initial,
@@ -18,4 +19,5 @@ export const migrations = {
     '2026-12-29 00-00-00 cron-reconcile': cronReconcile,
     '2026-12-29 01-00-00 auth': auth,
     '2026-12-29 02-00-00 notifications': notifications,
+    '2026-12-29 03-00-00 geometry-area': geometryArea,
 };

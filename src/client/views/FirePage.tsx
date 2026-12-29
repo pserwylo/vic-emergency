@@ -118,7 +118,7 @@ export function FirePage() {
             .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     }, [slug, initial]);
 
-    const { times, snapshot } = useFireSnapshot(collection, members, cursor);
+    const { times, snapshot, activity } = useFireSnapshot(collection, members, cursor);
     const first = times[0] ?? 0;
     const last = times[times.length - 1] ?? 0;
     const span = Math.max(last - first, MIN_SPAN);
@@ -290,6 +290,7 @@ export function FirePage() {
                     <FireSlider
                         times={times}
                         value={cursor}
+                        activity={activity}
                         onChange={(time) => {
                             setPlaying(false);
                             setCursor(time);

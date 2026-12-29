@@ -665,6 +665,7 @@ export type FireGeoJsonRow = {
     authoredAt: string | null;
     createdAt: string;
     geometry: string;
+    areaKm2: number;
 };
 
 export const getFireGeoJsonRows = async (fireId: string): Promise<FireGeoJsonRow[]> => {
@@ -678,6 +679,7 @@ export const getFireGeoJsonRows = async (fireId: string): Promise<FireGeoJsonRow
             'feature.authored_at as authoredAt',
             'feature.created_at as createdAt',
             'geometry.geometry',
+            'geometry.area_km2 as areaKm2',
         ])
         .where('fire_member.fire_id', '=', fireId)
         .execute();

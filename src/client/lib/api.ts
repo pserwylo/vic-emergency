@@ -1,5 +1,18 @@
 import type { FeatureCollection } from 'geojson';
 
+export type ActivityPoint = { time: number; areaKm2: number };
+
+export async function fetchActivity(): Promise<ActivityPoint[]> {
+    const response = await fetch('/api/features/activity');
+    if (!response.ok) {
+        throw new Error(`Failed to load activity (${response.status})`);
+    }
+    const json = (await response.json()) as { at: string; areaKm2: number }[];
+    return json
+        .map((point) => ({ time: Date.parse(point.at), areaKm2: point.areaKm2 }))
+        .sort((a, b) => a.time - b.time);
+}
+
 export async function fetchTimepoints(): Promise<number[]> {
     const response = await fetch('/api/features/dates');
     if (!response.ok) {
