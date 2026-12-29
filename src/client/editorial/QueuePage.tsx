@@ -25,9 +25,30 @@ type Row = {
     score: number;
 };
 
+const TIER_ORDER = ['insignificant', 'minor', 'notable', 'major'] as const;
+const STATUS_ORDER = ['suggested', 'confirmed', 'insignificant', 'merged'] as const;
+
+const rankOf = (order: readonly string[], value: string): number => {
+    const index = order.indexOf(value);
+    return index === -1 ? 0 : index + 1;
+};
+
 const columns: GridColDef<Row>[] = [
-    { field: 'name', headerName: 'Fire', flex: 1, minWidth: 220 },
-    { field: 'significance', headerName: 'Tier', width: 120 },
+    {
+        field: 'name',
+        headerName: 'Fire',
+        flex: 1,
+        minWidth: 220,
+        sortComparator: (a: string, b: string) =>
+            a.localeCompare(b, undefined, { sensitivity: 'base' }),
+    },
+    {
+        field: 'significance',
+        headerName: 'Tier',
+        width: 120,
+        valueGetter: (_value, row) => rankOf(TIER_ORDER, row.significance),
+        valueFormatter: (value: number) => TIER_ORDER[value - 1] ?? '',
+    },
     {
         field: 'lastSeen',
         headerName: 'Last seen',
@@ -38,7 +59,13 @@ const columns: GridColDef<Row>[] = [
     { field: 'area', headerName: 'Area km²', width: 110, type: 'number' },
     { field: 'days', headerName: 'Days', width: 90, type: 'number' },
     { field: 'snapshots', headerName: 'Snapshots', width: 110, type: 'number' },
-    { field: 'status', headerName: 'Status', width: 120 },
+    {
+        field: 'status',
+        headerName: 'Status',
+        width: 120,
+        valueGetter: (_value, row) => rankOf(STATUS_ORDER, row.status),
+        valueFormatter: (value: number) => STATUS_ORDER[value - 1] ?? '',
+    },
     { field: 'score', headerName: 'Score', width: 90, type: 'number' },
 ];
 
