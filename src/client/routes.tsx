@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
 import { App } from './App';
 import { FirePage } from './views/FirePage';
 import { StoryListPage } from './views/StoryListPage';
@@ -9,12 +9,6 @@ import { EventPage } from './views/EventPage';
 const EditorialApp = lazy(() => import('./editorial/EditorialApp'));
 
 const Loading = () => <div className="app-message">Loading…</div>;
-
-const EditorialRedirect = () => {
-    const location = useLocation();
-    const suffix = location.pathname.replace(/^\/editorial/, '');
-    return <Navigate to={`/manage${suffix}${location.search}${location.hash}`} replace />;
-};
 
 export function AppRoutes() {
     return (
@@ -26,7 +20,6 @@ export function AppRoutes() {
                 <Route path="/stories" element={<StoryListPage />} />
                 <Route path="/stories/:slug" element={<StoryPage />} />
                 <Route path="/manage/*" element={<EditorialApp />} />
-                <Route path="/editorial/*" element={<EditorialRedirect />} />
                 <Route
                     path="*"
                     element={
