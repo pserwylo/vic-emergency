@@ -5,20 +5,15 @@ import {
     Breadcrumbs,
     Button,
     CssBaseline,
-    Drawer,
-    IconButton,
     Link as MuiLink,
-    List,
-    ListItemButton,
-    ListItemText,
     Menu,
     MenuItem,
     Toolbar,
     Typography,
     createTheme,
     ThemeProvider,
+    useMediaQuery,
 } from '@mui/material';
-import MenuIcon from '@mui/icons-material/Menu';
 import { Link as RouterLink, Route, Routes, useLocation } from 'react-router-dom';
 import { AccountPage } from './AccountPage';
 import { JobsPage } from './JobsPage';
@@ -34,60 +29,12 @@ const theme = createTheme({
     palette: { mode: 'light' },
 });
 
-const drawerWidth = 220;
-
 type Crumb = { label: string; to?: string };
-
-function NavigationList({ user, onNavigate }: { user: AuthUser; onNavigate: () => void }) {
-    const location = useLocation();
-    const onQueue =
-        location.pathname === '/manage' || location.pathname.startsWith('/manage/fires/');
-
-    return (
-        <List dense sx={{ px: 1, py: 1 }}>
-            <ListItemButton
-                component={RouterLink}
-                to="/manage"
-                selected={onQueue}
-                onClick={onNavigate}
-            >
-                <ListItemText primary="Candidate fires" />
-            </ListItemButton>
-            {user.role === 'admin' && (
-                <>
-                    <Typography
-                        variant="overline"
-                        color="text.secondary"
-                        sx={{ px: 1.5, pt: 1.5, display: 'block' }}
-                    >
-                        Administration
-                    </Typography>
-                    <ListItemButton
-                        component={RouterLink}
-                        to="/manage/jobs"
-                        selected={location.pathname === '/manage/jobs'}
-                        onClick={onNavigate}
-                    >
-                        <ListItemText primary="Import log" />
-                    </ListItemButton>
-                    <ListItemButton
-                        component={RouterLink}
-                        to="/manage/users"
-                        selected={location.pathname === '/manage/users'}
-                        onClick={onNavigate}
-                    >
-                        <ListItemText primary="Users" />
-                    </ListItemButton>
-                </>
-            )}
-        </List>
-    );
-}
 
 export default function EditorialApp() {
     const location = useLocation();
+    const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
     const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
-    const [mobileOpen, setMobileOpen] = useState(false);
     const [userMenu, setUserMenu] = useState<HTMLElement | null>(null);
     const [fireName, setFireName] = useState<string | null>(null);
 
@@ -137,23 +84,27 @@ export default function EditorialApp() {
         return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Candidate fires' }];
     })();
 
-    const drawer = (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <Box sx={{ flex: 1 }}>
-                <NavigationList user={user} onNavigate={() => setMobileOpen(false)} />
-            </Box>
-            <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-                <MuiLink
-                    component={RouterLink}
-                    to="/"
-                    target="_blank"
-                    rel="noreferrer"
-                    variant="body2"
-                >
-                    View public site
-                </MuiLink>
-            </Box>
-        </Box>
+    const adminLinks = (
+        <>
+            <MuiLink
+                component={RouterLink}
+                to="/manage/jobs"
+                variant="body2"
+                underline="hover"
+                sx={{ color: 'common.white' }}
+            >
+                Import log
+            </MuiLink>
+            <MuiLink
+                component={RouterLink}
+                to="/manage/users"
+                variant="body2"
+                underline="hover"
+                sx={{ color: 'common.white' }}
+            >
+                Users
+            </MuiLink>
+        </>
     );
 
     return (
@@ -161,16 +112,7 @@ export default function EditorialApp() {
             <CssBaseline />
             <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
                 <AppBar position="static" color="primary" enableColorOnDark>
-                    <Toolbar variant="dense" sx={{ gap: 1.5 }}>
-                        <IconButton
-                            color="inherit"
-                            edge="start"
-                            aria-label="Open navigation"
-                            onClick={() => setMobileOpen(true)}
-                            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
-                        >
-                            <MenuIcon fontSize="small" />
-                        </IconButton>
+                    <Toolbar variant="dense" sx={{ gap: 2 }}>
                         <Breadcrumbs
                             aria-label="Breadcrumb"
                             sx={{
@@ -202,6 +144,7 @@ export default function EditorialApp() {
                                 ),
                             )}
                         </Breadcrumbs>
+                        {user.role === 'admin' && !isNarrow && adminLinks}
                         <NotificationBell />
                         <Button
                             size="small"
@@ -217,12 +160,39 @@ export default function EditorialApp() {
                             anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                             transformOrigin={{ vertical: 'top', horizontal: 'right' }}
                         >
+                            {user.role === 'admin' && isNarrow && (
+                                <>
+                                    <MenuItem
+                                        component={RouterLink}
+                                        to="/manage/jobs"
+                                        onClick={() => setUserMenu(null)}
+                                    >
+                                        Import log
+                                    </MenuItem>
+                                    <MenuItem
+                                        component={RouterLink}
+                                        to="/manage/users"
+                                        onClick={() => setUserMenu(null)}
+                                    >
+                                        Users
+                                    </MenuItem>
+                                </>
+                            )}
                             <MenuItem
                                 component={RouterLink}
                                 to="/manage/account"
                                 onClick={() => setUserMenu(null)}
                             >
                                 Account
+                            </MenuItem>
+                            <MenuItem
+                                component={RouterLink}
+                                to="/"
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={() => setUserMenu(null)}
+                            >
+                                View public site
                             </MenuItem>
                             <MenuItem
                                 onClick={() => {
@@ -235,63 +205,35 @@ export default function EditorialApp() {
                         </Menu>
                     </Toolbar>
                 </AppBar>
-                <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
-                    <Drawer
-                        variant="permanent"
-                        sx={{
-                            width: drawerWidth,
-                            flexShrink: 0,
-                            display: { xs: 'none', md: 'block' },
-                            '& .MuiDrawer-paper': {
-                                width: drawerWidth,
-                                boxSizing: 'border-box',
-                                position: 'relative',
-                            },
-                        }}
-                    >
-                        {drawer}
-                    </Drawer>
-                    <Drawer
-                        variant="temporary"
-                        open={mobileOpen}
-                        onClose={() => setMobileOpen(false)}
-                        sx={{
-                            display: { xs: 'block', md: 'none' },
-                            '& .MuiDrawer-paper': { width: drawerWidth, boxSizing: 'border-box' },
-                        }}
-                    >
-                        {drawer}
-                    </Drawer>
-                    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'auto' }}>
-                        <Routes>
-                            <Route index element={<QueuePage />} />
-                            <Route path="account" element={<AccountPage />} />
-                            <Route
-                                path="jobs"
-                                element={
-                                    user.role === 'admin' ? (
-                                        <JobsPage />
-                                    ) : (
-                                        <Box sx={{ p: 2 }}>Admin access required.</Box>
-                                    )
-                                }
-                            />
-                            <Route
-                                path="users"
-                                element={
-                                    user.role === 'admin' ? (
-                                        <UsersPage currentUser={user} />
-                                    ) : (
-                                        <Box sx={{ p: 2 }}>Admin access required.</Box>
-                                    )
-                                }
-                            />
-                            <Route
-                                path="fires/:slug"
-                                element={<WorkbenchPage onFireNameChange={setFireName} />}
-                            />
-                        </Routes>
-                    </Box>
+                <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'auto' }}>
+                    <Routes>
+                        <Route index element={<QueuePage />} />
+                        <Route path="account" element={<AccountPage />} />
+                        <Route
+                            path="jobs"
+                            element={
+                                user.role === 'admin' ? (
+                                    <JobsPage />
+                                ) : (
+                                    <Box sx={{ p: 2 }}>Admin access required.</Box>
+                                )
+                            }
+                        />
+                        <Route
+                            path="users"
+                            element={
+                                user.role === 'admin' ? (
+                                    <UsersPage currentUser={user} />
+                                ) : (
+                                    <Box sx={{ p: 2 }}>Admin access required.</Box>
+                                )
+                            }
+                        />
+                        <Route
+                            path="fires/:slug"
+                            element={<WorkbenchPage onFireNameChange={setFireName} />}
+                        />
+                    </Routes>
                 </Box>
             </Box>
         </ThemeProvider>
