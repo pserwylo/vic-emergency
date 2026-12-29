@@ -94,6 +94,21 @@ export interface JobRun {
     summary: string | null;
 }
 
+export interface Notification {
+    created_at: string;
+    detail: string | null;
+    fire_id: string;
+    id: Generated<number>;
+    kind: string;
+}
+
+export interface UserNotification {
+    dismissed_at: string | null;
+    notification_id: number;
+    read_at: string | null;
+    user_id: string;
+}
+
 export interface Session {
     created_at: string;
     last_seen_at: string;
@@ -196,8 +211,10 @@ export interface DB {
     geometry: Geometry;
     import_job: ImportJob;
     job_run: JobRun;
+    notification: Notification;
     session: Session;
     user: User;
+    user_notification: UserNotification;
     incident: Incident;
     incident_version: IncidentVersion;
     press_reference: PressReference;

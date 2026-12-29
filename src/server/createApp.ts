@@ -27,6 +27,7 @@ import { ingestPress } from '../press/ingest';
 import { fetchCfaSignificantFires } from '../press/cfa';
 import { HttpError } from '../errors';
 import { latestJobRun, listJobRuns } from '../jobs';
+import { dismissNotification, listNotifications, markNotificationRead } from '../notifications';
 import {
     authenticateUser,
     changeOwnPassword,
@@ -344,6 +345,39 @@ export const createApp = (): express.Express => {
             return;
         }
         await mergeFires(fromIds, intoId, actorOf(req));
+        res.json({ ok: true });
+    });
+
+    app.get('/api/notifications', requireAuth, async (req, res) => {
+        const user = currentUser(req) as PublicUser;
+        res.json(await listNotifications(user.id));
+    });
+
+    app.post('/api/notifications/:id/read', requireAuth, async (req, res) => {
+        const user = currentUser(req) as PublicUser;
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            res.status(400).json({ error: 'Invalid notification id' });
+            return;
+        }
+        if (!(await markNotificationRead(user.id, id))) {
+            res.status(404).json({ error: 'Notification not found' });
+            return;
+        }
+        res.json({ ok: true });
+    });
+
+    app.post('/api/notifications/:id/dismiss', requireAuth, async (req, res) => {
+        const user = currentUser(req) as PublicUser;
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            res.status(400).json({ error: 'Invalid notification id' });
+            return;
+        }
+        if (!(await dismissNotification(user.id, id))) {
+            res.status(404).json({ error: 'Notification not found' });
+            return;
+        }
         res.json({ ok: true });
     });
 

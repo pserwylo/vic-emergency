@@ -13,6 +13,7 @@ import { Link, Route, Routes } from 'react-router-dom';
 import { AccountPage } from './AccountPage';
 import { JobsPage } from './JobsPage';
 import { LoginPage } from './LoginPage';
+import { NotificationBell } from './NotificationBell';
 import { QueuePage } from './QueuePage';
 import { UsersPage } from './UsersPage';
 import { WorkbenchPage } from './WorkbenchPage';
@@ -55,6 +56,7 @@ export default function EditorialApp() {
                         <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
                             Fire editorial
                         </Typography>
+                        <NotificationBell />
                         {user.role === 'admin' && (
                             <>
                                 <Typography

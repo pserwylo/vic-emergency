@@ -223,6 +223,32 @@ export type AuthUser = {
 
 export const fetchMe = () => getJson<{ user: AuthUser | null }>('/api/auth/me');
 
+export type NotificationItem = {
+    id: number;
+    kind: string;
+    fire_id: string;
+    slug: string;
+    public_name: string | null;
+    official_name: string | null;
+    status: string;
+    feature_count: number;
+    created_at: string;
+    read_at: string | null;
+};
+
+export type NotificationsResponse = {
+    unread: NotificationItem[];
+    recent: NotificationItem[];
+};
+
+export const fetchNotifications = () => getJson<NotificationsResponse>('/api/notifications');
+
+export const markNotificationRead = (id: number) =>
+    postJson<{ ok: boolean }>(`/api/notifications/${id}/read`, {});
+
+export const dismissNotification = (id: number) =>
+    postJson<{ ok: boolean }>(`/api/notifications/${id}/dismiss`, {});
+
 export const login = (username: string, password: string) =>
     postJson<{ user: AuthUser }>('/api/auth/login', { username, password });
 

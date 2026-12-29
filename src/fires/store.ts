@@ -4,6 +4,7 @@ import { db } from '../db';
 import { DB } from '../db.types';
 import { HttpError } from '../errors';
 import logger from '../logger';
+import { notifyNewFire, notifyNewMembers } from '../notifications';
 import { FireCluster, Snapshot, clusterSnapshots, summarizeMembers } from './grouping';
 import { GeometryMetrics, geometryMetrics } from './geometry';
 import { slugify } from './slug';
@@ -246,6 +247,7 @@ const insertSuggestedFire = async (
         .execute();
 
     await insertEvent(exec, id, 'created', { snapshotCount: cluster.snapshotCount }, null, at);
+    await notifyNewFire(exec, id, at);
     return id;
 };
 
@@ -486,6 +488,7 @@ export const seedFires = async (at: Date = new Date()): Promise<ReconcileResult>
                         null,
                         at,
                     );
+                    await notifyNewMembers(trx, target.id, added, at);
                     result.attached += added.length;
                 } else {
                     result.unchanged++;
@@ -544,6 +547,9 @@ export const seedFires = async (at: Date = new Date()): Promise<ReconcileResult>
             } else {
                 const { added, removed } = await syncAutoMembers(trx, matchedId, ids, at);
                 const metricsDidChange = await updateMetricsIfChanged(trx, matchedId, cluster, at);
+                if (added.length > 0) {
+                    await notifyNewMembers(trx, matchedId, added, at);
+                }
                 if (added.length > 0 || removed.length > 0) {
                     membersByFire.set(matchedId, new Set(ids));
                 }

@@ -182,3 +182,99 @@ describe('public fire visibility', () => {
         await editor.get('/api/fires/suggested-fire').expect(200);
     });
 });
+
+describe('notifications', () => {
+    beforeEach(async () => {
+        await insertFire('f_confirmed', 'confirmed-fire', 'confirmed');
+    });
+
+    const addNotification = async (
+        fireId: string,
+        kind: string,
+        createdAt: string,
+        featureIds?: string[],
+    ) => {
+        const row = await db
+            .insertInto('notification')
+            .values({
+                fire_id: fireId,
+                kind,
+                detail: featureIds == null ? null : JSON.stringify({ featureIds }),
+                created_at: createdAt,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+        return row.id;
+    };
+
+    it('requires authentication', async () => {
+        await request(app).get('/api/notifications').expect(401);
+        await request(app).post('/api/notifications/1/read').expect(401);
+        await request(app).post('/api/notifications/1/dismiss').expect(401);
+    });
+
+    it('tracks unread and recent items per user, with read and dismiss', async () => {
+        const newFire = await addNotification(
+            'f_confirmed',
+            'new-fire',
+            '2026-12-29T01:00:00.000Z',
+        );
+        await db
+            .updateTable('fire')
+            .set({ status: 'suggested' })
+            .where('id', '=', 'f_confirmed')
+            .execute();
+        const newSnapshot = await addNotification(
+            'f_confirmed',
+            'new-snapshot',
+            '2026-12-29T02:00:00.000Z',
+            ['a', 'b'],
+        );
+
+        const editor = await loginAgent(app, 'editor', 'correct horse battery');
+        const first = await editor.get('/api/notifications').expect(200);
+        expect(first.body.unread.map((item: { id: number }) => item.id)).toEqual([
+            newSnapshot,
+            newFire,
+        ]);
+        expect(first.body.unread[0]).toMatchObject({
+            kind: 'new-snapshot',
+            slug: 'confirmed-fire',
+            feature_count: 2,
+            read_at: null,
+        });
+        expect(first.body.recent).toEqual([]);
+
+        await editor.post(`/api/notifications/${newFire}/read`).expect(200);
+        const afterRead = await editor.get('/api/notifications').expect(200);
+        expect(afterRead.body.unread.map((item: { id: number }) => item.id)).toEqual([newSnapshot]);
+        expect(afterRead.body.recent.map((item: { id: number }) => item.id)).toEqual([newFire]);
+        expect(afterRead.body.recent[0].read_at).toEqual(expect.any(String));
+
+        const admin = await loginAgent(app, 'root', 'correct horse battery');
+        const adminList = await admin.get('/api/notifications').expect(200);
+        expect(adminList.body.unread).toHaveLength(2);
+
+        await editor.post(`/api/notifications/${newSnapshot}/dismiss`).expect(200);
+        const afterDismiss = await editor.get('/api/notifications').expect(200);
+        expect(afterDismiss.body.unread).toEqual([]);
+        expect(afterDismiss.body.recent.map((item: { id: number }) => item.id)).toEqual([newFire]);
+
+        await editor.post('/api/notifications/9999/read').expect(404);
+        await editor.post('/api/notifications/nope/read').expect(400);
+    });
+
+    it('hides notifications for retired fires', async () => {
+        const id = await addNotification('f_confirmed', 'new-fire', '2026-12-29T01:00:00.000Z');
+        const editor = await loginAgent(app, 'editor', 'correct horse battery');
+        expect((await editor.get('/api/notifications').expect(200)).body.unread).toHaveLength(1);
+        await db
+            .updateTable('fire')
+            .set({ retired_at: '2026-12-29T03:00:00.000Z' })
+            .where('id', '=', 'f_confirmed')
+            .execute();
+        const list = await editor.get('/api/notifications').expect(200);
+        expect(list.body.unread).toEqual([]);
+        void id;
+    });
+});
