@@ -120,21 +120,21 @@ export default function EditorialApp() {
         if (path.startsWith('/manage/fires/')) {
             const slug = decodeURIComponent(path.slice('/manage/fires/'.length));
             return [
-                { label: 'Manage', to: '/manage' },
+                { label: 'Vic Fires', to: '/manage' },
                 { label: 'Candidate fires', to: '/manage' },
                 { label: fireName ?? slug },
             ];
         }
         if (path === '/manage/jobs') {
-            return [{ label: 'Manage', to: '/manage' }, { label: 'Import log' }];
+            return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Import log' }];
         }
         if (path === '/manage/users') {
-            return [{ label: 'Manage', to: '/manage' }, { label: 'Users' }];
+            return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Users' }];
         }
         if (path === '/manage/account') {
-            return [{ label: 'Manage', to: '/manage' }, { label: 'Account' }];
+            return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Account' }];
         }
-        return [{ label: 'Manage' }];
+        return [{ label: 'Vic Fires' }];
     })();
 
     const drawer = (
@@ -175,12 +175,17 @@ export default function EditorialApp() {
                             aria-label="Breadcrumb"
                             sx={{
                                 flexGrow: 1,
+                                color: 'common.white',
                                 '& .MuiBreadcrumbs-separator': { color: 'rgba(255,255,255,0.7)' },
                             }}
                         >
                             {crumbs.map((crumb) =>
                                 crumb.to == null ? (
-                                    <Typography key={crumb.label} variant="body2" color="inherit">
+                                    <Typography
+                                        key={crumb.label}
+                                        variant="body2"
+                                        sx={{ color: 'common.white' }}
+                                    >
                                         {crumb.label}
                                     </Typography>
                                 ) : (
@@ -189,8 +194,8 @@ export default function EditorialApp() {
                                         component={RouterLink}
                                         to={crumb.to}
                                         variant="body2"
-                                        color="inherit"
                                         underline="hover"
+                                        sx={{ color: 'common.white' }}
                                     >
                                         {crumb.label}
                                     </MuiLink>
