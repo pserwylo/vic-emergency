@@ -91,6 +91,14 @@ describe('authentication routes', () => {
             .expect(429);
     });
 
+    it('allows the Vite dev server origin on localhost', async () => {
+        await request(app)
+            .post('/api/auth/login')
+            .set('Origin', 'http://localhost:5173')
+            .send({ username: 'editor', password: 'correct horse battery' })
+            .expect(200);
+    });
+
     it('rejects cross-origin mutation requests', async () => {
         const agent = await loginAgent(app, 'root', 'correct horse battery');
         await agent

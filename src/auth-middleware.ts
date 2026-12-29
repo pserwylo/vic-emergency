@@ -119,6 +119,24 @@ export const requireAdmin = (req: Request, _res: Response, next: NextFunction): 
     next();
 };
 
+const isLocalDevOrigin = (origin: URL, req: Request): boolean => {
+    if (process.env.NODE_ENV === 'production') {
+        return false;
+    }
+    const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+    const hostHeader = req.headers.host;
+    if (typeof hostHeader !== 'string') {
+        return false;
+    }
+    let requestHostname: string;
+    try {
+        requestHostname = new URL(`http://${hostHeader}`).hostname;
+    } catch {
+        return false;
+    }
+    return localHosts.has(origin.hostname) && localHosts.has(requestHostname);
+};
+
 export const csrfProtection = (req: Request, _res: Response, next: NextFunction): void => {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
         next();
@@ -127,8 +145,8 @@ export const csrfProtection = (req: Request, _res: Response, next: NextFunction)
     const origin = req.headers.origin;
     if (typeof origin === 'string') {
         try {
-            const originHost = new URL(origin).host;
-            if (originHost !== req.headers.host) {
+            const originUrl = new URL(origin);
+            if (originUrl.host !== req.headers.host && !isLocalDevOrigin(originUrl, req)) {
                 next(new HttpError(403, 'Cross-origin request rejected'));
                 return;
             }
