@@ -17,13 +17,105 @@ type Row = {
     status: string;
     startedAt: number;
     duration: number | null;
-    summary: string;
+    geometry: string;
+    incidents: string;
+    weather: string;
+    fires: string;
     error: string | null;
 };
 
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+    typeof value === 'object' && value != null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : null;
+
+const asNumber = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+const asBoolean = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
+
+const asString = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+const parseSummary = (raw: string | null): Record<string, unknown> | null => {
+    if (raw == null || raw === '') {
+        return null;
+    }
+    try {
+        return asRecord(JSON.parse(raw));
+    } catch {
+        return null;
+    }
+};
+
+const count = (value: unknown, label: string): string | null => {
+    const number = asNumber(value);
+    return number == null ? null : `${number} ${label}`;
+};
+
+const joinParts = (parts: (string | null)[]): string =>
+    parts.filter((part): part is string => part != null && part !== '').join(' · ');
+
+const formatGeometry = (value: unknown): string => {
+    const record = asRecord(value);
+    if (record == null) {
+        return '';
+    }
+    const changed = asBoolean(record.changed);
+    const features = count(record.featureCount, 'features');
+    const removed = count(record.removedCount, 'removed');
+    return joinParts([
+        changed === true ? 'Changed' : changed === false ? 'Unchanged' : null,
+        features,
+        removed != null && record.removedCount !== 0 ? removed : null,
+    ]);
+};
+
+const formatIncidents = (value: unknown): string => {
+    const record = asRecord(value);
+    if (record == null) {
+        return '';
+    }
+    const imported = count(record.incidentCount, 'incidents');
+    const removed = count(record.removedCount, 'removed');
+    return joinParts([imported, removed != null && record.removedCount !== 0 ? removed : null]);
+};
+
+const formatWeather = (value: unknown): string => {
+    const record = asRecord(value);
+    if (record == null) {
+        return '';
+    }
+    return joinParts([
+        count(record.stationCount, 'stations'),
+        count(record.insertedCount, 'new observations'),
+    ]);
+};
+
+const formatFires = (value: unknown): string => {
+    const record = asRecord(value);
+    if (record == null) {
+        return asString(value) ?? '';
+    }
+    if (record.skipped != null) {
+        return `Skipped — ${asString(record.skipped) ?? 'not run'}`;
+    }
+    if (record.error != null) {
+        return 'Failed';
+    }
+    const parts = [
+        count(record.created, 'created'),
+        count(record.updated, 'updated'),
+        count(record.retired, 'retired'),
+        asNumber(record.attached) === 0 ? null : count(record.attached, 'attached'),
+        asNumber(record.unchanged) === 0 ? null : count(record.unchanged, 'unchanged'),
+        asNumber(record.ambiguous) === 0 ? null : count(record.ambiguous, 'ambiguous'),
+    ];
+    return joinParts(parts);
+};
+
 const columns: GridColDef<Row>[] = [
-    { field: 'job', headerName: 'Job', width: 100 },
-    { field: 'status', headerName: 'Status', width: 100 },
+    { field: 'job', headerName: 'Job', width: 90 },
+    { field: 'status', headerName: 'Status', width: 90 },
     {
         field: 'startedAt',
         headerName: 'Started',
@@ -34,24 +126,32 @@ const columns: GridColDef<Row>[] = [
     {
         field: 'duration',
         headerName: 'Duration',
-        width: 100,
+        width: 95,
         type: 'number',
         valueFormatter: (value: number | null) => (value == null ? '—' : `${value} ms`),
     },
-    { field: 'summary', headerName: 'Summary', flex: 1, minWidth: 360 },
-    { field: 'error', headerName: 'Error', flex: 1, minWidth: 200 },
+    { field: 'geometry', headerName: 'Geometry', flex: 1, minWidth: 170 },
+    { field: 'incidents', headerName: 'Incidents', flex: 1, minWidth: 150 },
+    { field: 'weather', headerName: 'Weather', flex: 1, minWidth: 170 },
+    { field: 'fires', headerName: 'Fires', flex: 1.5, minWidth: 230 },
+    { field: 'error', headerName: 'Error', flex: 1, minWidth: 180 },
 ];
 
 const toRow = (run: JobRun): Row => {
     const started = Date.parse(run.started_at);
     const finished = run.finished_at == null ? null : Date.parse(run.finished_at);
+    const summary = parseSummary(run.summary);
+    const isFireJob = run.job === 'fires';
     return {
         id: run.id,
         job: run.job,
         status: run.status,
         startedAt: started,
         duration: finished == null ? null : finished - started,
-        summary: run.summary ?? '',
+        geometry: isFireJob ? '' : formatGeometry(summary?.geojson),
+        incidents: isFireJob ? '' : formatIncidents(summary?.incidents),
+        weather: isFireJob ? '' : formatWeather(summary?.weather),
+        fires: formatFires(isFireJob ? summary : summary?.fires),
         error: run.error,
     };
 };
