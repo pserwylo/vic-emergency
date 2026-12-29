@@ -52,16 +52,16 @@ Then open http://localhost:5173.
 - `npm run fires:seed` — regroup burn-area snapshots into suggested fires (safe to re-run)
 - `npm run press:ingest` — attach keyless news references to significant fires
 
-## Editorial (fires)
+## Management (fires)
 
-Grouping and naming live in an unlisted editorial area, backed by the `fire*` tables. The seed
+Grouping and naming live in an unlisted management area, backed by the `fire*` tables. The seed
 job derives candidate fires from the snapshot history; editors confirm, name, merge, split or
 mark them insignificant. Confirmed fires survive a re-seed.
 
 - `/` — public explorer
-- `/fires/:slug` — shareable per-fire page
-- `/editorial` — review queue (unlisted, `noindex`)
-- `/editorial/fires/:slug` — name / merge / split / history workbench
+- `/fires/:slug` — shareable per-fire page (logged-in editors also get an “Edit fire” link)
+- `/manage` — candidate fires queue (unlisted, `noindex`)
+- `/manage/fires/:slug` — name / merge / split / history workbench
 - `/stories`, `/stories/:slug`, `/events/:slug` — placeholders for the published-journalism north star
 
 See `docs/editorial-plan.md` for the design.
@@ -72,12 +72,39 @@ The container image includes the backend _and_ the built static frontend; the se
 on a single port. Pushing a `v*` tag publishes it to GHCR via `.github/workflows/docker-publish.yml`.
 
 ```bash
-docker pull ghcr.io/pserwylo/vic-emergency:1.2.3
-docker run -p 3000:3000 -v "$PWD/data.sqlite:/app/data.sqlite" ghcr.io/pserwylo/vic-emergency:1.2.3
+touch data.sqlite
+docker run -d --name vic-emergency \
+  -p 3000:3000 \
+  -v "$PWD/data.sqlite:/app/data.sqlite" \
+  -e VIC_BOOTSTRAP_ADMIN_USERNAME=admin \
+  -e VIC_BOOTSTRAP_ADMIN_PASSWORD='at-least-12-characters' \
+  ghcr.io/pserwylo/vic-emergency:1.2.3
 ```
 
 Then open http://localhost:3000. To build locally instead, use `docker build -t vic-emergency .`.
 
 The image builds the frontend and compiles the server at build time, then applies any pending
 database migrations before serving. Mounting `data.sqlite` keeps the collected history across
-container restarts; omit the mount to start fresh.
+container restarts; omit the mount to start fresh. The mounted file must be writable by the
+container's `node` user (uid 1000).
+
+### Users and sign-in
+
+- The `VIC_BOOTSTRAP_ADMIN_USERNAME` / `VIC_BOOTSTRAP_ADMIN_PASSWORD` variables create an initial
+  admin **only when the database has no users**. Passwords must be at least 12 characters. They
+  are safe to leave set, but can be removed after first boot.
+- Sign in at `/manage` (admins can add more users under `/manage/users`). There is no public link
+  to `/manage`.
+- To manage users from the CLI:
+
+```bash
+docker exec -it vic-emergency node build/bin/users.js add alice --role editor
+docker exec -it vic-emergency node build/bin/users.js list
+docker exec -it vic-emergency node build/bin/users.js reset-password alice
+```
+
+Other commands: `set-role`, `disable`, `enable`. Run without arguments for usage.
+
+- Login cookies are persistent (`HttpOnly`, `SameSite=Lax`) and default to `Secure` in the image.
+  Behind HTTPS that works as-is; for plain HTTP/local testing add `-e VIC_COOKIE_SECURE=false` or
+  the browser will not send the session cookie.
