@@ -322,6 +322,32 @@ body {
     gap: 0.4rem;
 }
 
+.fire-page__timeline-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.fire-page__timeline--compact {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.fire-page__timeline--compact .fire-page__timeline-main {
+    flex: 1;
+}
+
+.fire-page__timeline .time-card {
+    position: static;
+    flex: none;
+    width: 124px;
+    padding: 0.5rem;
+    border-radius: 10px;
+    box-shadow: none;
+}
+
 .fire-page__slider {
     display: block;
 }

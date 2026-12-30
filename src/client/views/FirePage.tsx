@@ -16,6 +16,21 @@ import { MIN_SPAN, SPEEDS, clamp } from '../lib/time';
 import { formatHectares } from '../lib/area';
 
 const noop = () => undefined;
+const COMPACT_QUERY = '(max-width: 640px), (max-height: 500px) and (orientation: landscape)';
+
+function useMediaQuery(query: string) {
+    const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+
+    useEffect(() => {
+        const media = window.matchMedia(query);
+        const onChange = () => setMatches(media.matches);
+        onChange();
+        media.addEventListener('change', onChange);
+        return () => media.removeEventListener('change', onChange);
+    }, [query]);
+
+    return matches;
+}
 
 const computeBounds = (collection: FeatureCollection): BBox | null => {
     let minLng = Infinity;
@@ -56,6 +71,7 @@ const computeBounds = (collection: FeatureCollection): BBox | null => {
 
 export function FirePage() {
     const { slug = '' } = useParams();
+    const compact = useMediaQuery(COMPACT_QUERY);
     const [initial] = useState(() => parseShareState(window.location.search));
     const [fire, setFire] = useState<FireDetail | null>(null);
     const [collection, setCollection] = useState<FeatureCollection | null>(null);
@@ -248,55 +264,67 @@ export function FirePage() {
                     onBoundsChange={noop}
                     onZoomToExtent={bounds != null ? () => setZoomBounds([...bounds]) : undefined}
                 />
-                <TimeCard time={cursor} lat={centre.lat} lng={centre.lng} weather={weather} />
+                {!compact && (
+                    <TimeCard time={cursor} lat={centre.lat} lng={centre.lng} weather={weather} />
+                )}
             </div>
 
-            <div className="fire-page__timeline">
-                <div className="fire-page__controls">
-                    <button
-                        type="button"
-                        className="fire-page__control"
-                        onClick={togglePlay}
-                        aria-label={playing ? 'Pause' : 'Play'}
-                        title={playing ? 'Pause' : 'Play'}
-                    >
-                        {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
-                    </button>
-                    <button
-                        type="button"
-                        className={`fire-page__control${loop ? ' fire-page__control--active' : ''}`}
-                        onClick={() => setLoop((previous) => !previous)}
-                        aria-pressed={loop}
-                        aria-label="Loop"
-                        title="Loop"
-                    >
-                        <Repeat size={16} aria-hidden />
-                    </button>
-                    <label className="fire-page__speed">
-                        <Gauge size={16} aria-hidden />
-                        <select
-                            value={speedIndex}
-                            onChange={(event) => setSpeedIndex(Number(event.target.value))}
-                            aria-label="Playback speed"
+            <div className={`fire-page__timeline${compact ? ' fire-page__timeline--compact' : ''}`}>
+                {compact && (
+                    <TimeCard time={cursor} lat={centre.lat} lng={centre.lng} weather={weather} />
+                )}
+                <div className="fire-page__timeline-main">
+                    <div className="fire-page__controls">
+                        <button
+                            type="button"
+                            className="fire-page__control"
+                            onClick={togglePlay}
+                            aria-label={playing ? 'Pause' : 'Play'}
+                            title={playing ? 'Pause' : 'Play'}
                         >
-                            {SPEEDS.map((speed, index) => (
-                                <option key={speed.label} value={index}>
-                                    {speed.label}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                </div>
+                            {playing ? (
+                                <Pause size={16} aria-hidden />
+                            ) : (
+                                <Play size={16} aria-hidden />
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            className={`fire-page__control${loop ? ' fire-page__control--active' : ''}`}
+                            onClick={() => setLoop((previous) => !previous)}
+                            aria-pressed={loop}
+                            aria-label="Loop"
+                            title="Loop"
+                        >
+                            <Repeat size={16} aria-hidden />
+                        </button>
+                        <label className="fire-page__speed">
+                            <Gauge size={16} aria-hidden />
+                            <select
+                                value={speedIndex}
+                                onChange={(event) => setSpeedIndex(Number(event.target.value))}
+                                aria-label="Playback speed"
+                            >
+                                {SPEEDS.map((speed, index) => (
+                                    <option key={speed.label} value={index}>
+                                        {speed.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
 
-                <FireSlider
-                    times={times}
-                    value={cursor}
-                    activity={activity}
-                    onChange={(time) => {
-                        setPlaying(false);
-                        setCursor(time);
-                    }}
-                />
+                    <FireSlider
+                        times={times}
+                        value={cursor}
+                        activity={activity}
+                        showReadout={false}
+                        onChange={(time) => {
+                            setPlaying(false);
+                            setCursor(time);
+                        }}
+                    />
+                </div>
             </div>
         </div>
     );

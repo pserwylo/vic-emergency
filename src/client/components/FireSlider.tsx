@@ -11,11 +11,13 @@ export function FireSlider({
     value,
     onChange,
     activity,
+    showReadout = true,
 }: {
     times: number[];
     value: number;
     onChange: (time: number) => void;
     activity: ActivityPoint[];
+    showReadout?: boolean;
 }) {
     const first = times[0] ?? 0;
     const last = times[times.length - 1] ?? 0;
@@ -60,7 +62,7 @@ export function FireSlider({
                 value={value}
                 onChange={(event) => onChange(Number(event.target.value))}
             />
-            <span className="fire-page__readout">{formatFull(value)}</span>
+            {showReadout && <span className="fire-page__readout">{formatFull(value)}</span>}
         </div>
     );
 }
