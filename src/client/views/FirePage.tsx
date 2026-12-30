@@ -234,98 +234,63 @@ export function FirePage() {
                 </div>
             </header>
 
-            <div className="fire-page__body">
-                <div className="fire-page__map">
-                    <MapView
-                        collection={snapshot}
-                        highlights={null}
-                        selectedTime={cursor}
-                        initialBounds={bounds}
-                        onBoundsChange={noop}
-                    />
-                    <TimeCard time={cursor} lat={centre.lat} lng={centre.lng} weather={weather} />
+            <div className="fire-page__map">
+                <MapView
+                    collection={snapshot}
+                    highlights={null}
+                    selectedTime={cursor}
+                    initialBounds={bounds}
+                    onBoundsChange={noop}
+                />
+                <TimeCard time={cursor} lat={centre.lat} lng={centre.lng} weather={weather} />
+            </div>
+
+            <div className="fire-page__timeline">
+                <div className="fire-page__controls">
+                    <button
+                        type="button"
+                        className="fire-page__control"
+                        onClick={togglePlay}
+                        aria-label={playing ? 'Pause' : 'Play'}
+                        title={playing ? 'Pause' : 'Play'}
+                    >
+                        {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+                    </button>
+                    <button
+                        type="button"
+                        className={`fire-page__control${loop ? ' fire-page__control--active' : ''}`}
+                        onClick={() => setLoop((previous) => !previous)}
+                        aria-pressed={loop}
+                        aria-label="Loop"
+                        title="Loop"
+                    >
+                        <Repeat size={16} aria-hidden />
+                    </button>
+                    <label className="fire-page__speed">
+                        <Gauge size={16} aria-hidden />
+                        <select
+                            value={speedIndex}
+                            onChange={(event) => setSpeedIndex(Number(event.target.value))}
+                            aria-label="Playback speed"
+                        >
+                            {SPEEDS.map((speed, index) => (
+                                <option key={speed.label} value={index}>
+                                    {speed.label}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
                 </div>
 
-                <aside className="fire-page__side">
-                    <div className="fire-page__controls">
-                        <button
-                            type="button"
-                            className="fire-page__control"
-                            onClick={togglePlay}
-                            aria-label={playing ? 'Pause' : 'Play'}
-                            title={playing ? 'Pause' : 'Play'}
-                        >
-                            {playing ? (
-                                <Pause size={16} aria-hidden />
-                            ) : (
-                                <Play size={16} aria-hidden />
-                            )}
-                        </button>
-                        <button
-                            type="button"
-                            className={`fire-page__control${loop ? ' fire-page__control--active' : ''}`}
-                            onClick={() => setLoop((previous) => !previous)}
-                            aria-pressed={loop}
-                            aria-label="Loop"
-                            title="Loop"
-                        >
-                            <Repeat size={16} aria-hidden />
-                        </button>
-                        <label className="fire-page__speed">
-                            <Gauge size={16} aria-hidden />
-                            <select
-                                value={speedIndex}
-                                onChange={(event) => setSpeedIndex(Number(event.target.value))}
-                                aria-label="Playback speed"
-                            >
-                                {SPEEDS.map((speed, index) => (
-                                    <option key={speed.label} value={index}>
-                                        {speed.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                    </div>
-
-                    <FireSlider
-                        times={times}
-                        value={cursor}
-                        activity={activity}
-                        onChange={(time) => {
-                            setPlaying(false);
-                            setCursor(time);
-                        }}
-                    />
-
-                    {fire.names.length > 0 && (
-                        <section>
-                            <h2>Names seen</h2>
-                            <ul className="fire-page__names">
-                                {fire.names.map((n) => (
-                                    <li key={`${n.text}-${n.source}`}>
-                                        {n.text} <em>({n.source})</em>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
-
-                    {fire.press.length > 0 && (
-                        <section>
-                            <h2>References</h2>
-                            <ul className="fire-page__press">
-                                {fire.press.slice(0, 8).map((p) => (
-                                    <li key={p.url}>
-                                        <a href={p.url} target="_blank" rel="noreferrer">
-                                            {p.title}
-                                        </a>
-                                        {p.publisher != null ? ` — ${p.publisher}` : ''}
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
-                </aside>
+                <FireSlider
+                    times={times}
+                    value={cursor}
+                    activity={activity}
+                    onChange={(time) => {
+                        setPlaying(false);
+                        setCursor(time);
+                    }}
+                />
             </div>
         </div>
     );
