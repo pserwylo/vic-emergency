@@ -14,12 +14,13 @@ import {
 import { buildActivityPaths } from '../lib/activity';
 import type { ActivityPoint } from '../lib/activity';
 
-const DETAIL_HEIGHT = 128;
-const OVERVIEW_HEIGHT = 42;
+const DETAIL_HEIGHT = 96;
+const DETAIL_HEIGHT_COMPACT = 88;
+const OVERVIEW_HEIGHT = 30;
+const OVERVIEW_HEIGHT_COMPACT = 28;
 const LABEL_ROW = 16;
 const DETAIL_PLOT_TOP = LABEL_ROW + 6;
-const DETAIL_PLOT_HEIGHT = DETAIL_HEIGHT - DETAIL_PLOT_TOP - 2;
-const OVERVIEW_PLOT_HEIGHT = OVERVIEW_HEIGHT - 16;
+const COMPACT_QUERY = '(max-width: 640px), (max-height: 500px) and (orientation: landscape)';
 const ACTIVITY_COLOUR = '#d3432a';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -87,6 +88,20 @@ function useElementWidth() {
     return [ref, width] as const;
 }
 
+function useMediaQuery(query: string) {
+    const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+
+    useEffect(() => {
+        const media = window.matchMedia(query);
+        const onChange = () => setMatches(media.matches);
+        onChange();
+        media.addEventListener('change', onChange);
+        return () => media.removeEventListener('change', onChange);
+    }, [query]);
+
+    return matches;
+}
+
 type TimelineProps = {
     timepoints: number[];
     activity: ActivityPoint[];
@@ -119,6 +134,11 @@ export function Timeline({
     onResetZoom,
 }: TimelineProps) {
     const [containerRef, width] = useElementWidth();
+    const compact = useMediaQuery(COMPACT_QUERY);
+    const detailHeight = compact ? DETAIL_HEIGHT_COMPACT : DETAIL_HEIGHT;
+    const overviewHeight = compact ? OVERVIEW_HEIGHT_COMPACT : OVERVIEW_HEIGHT;
+    const detailPlotHeight = detailHeight - DETAIL_PLOT_TOP - 2;
+    const overviewPlotHeight = overviewHeight - 16;
     const detailRef = useRef<SVGSVGElement | null>(null);
     const detailDrag = useRef<{
         startX: number;
@@ -195,12 +215,12 @@ export function Timeline({
     );
 
     const detailActivity = useMemo(
-        () => buildActivityPaths(activity, viewStart, viewEnd, width, DETAIL_PLOT_HEIGHT, false),
-        [activity, viewStart, viewEnd, width],
+        () => buildActivityPaths(activity, viewStart, viewEnd, width, detailPlotHeight, false),
+        [activity, viewStart, viewEnd, width, detailPlotHeight],
     );
     const overviewActivity = useMemo(
-        () => buildActivityPaths(activity, fullStart, fullEnd, width, OVERVIEW_PLOT_HEIGHT, false),
-        [activity, fullStart, fullEnd, width],
+        () => buildActivityPaths(activity, fullStart, fullEnd, width, overviewPlotHeight, false),
+        [activity, fullStart, fullEnd, width, overviewPlotHeight],
     );
 
     const updateViewAround = useCallback(
@@ -377,10 +397,10 @@ export function Timeline({
                     className="timeline__detail"
                     ref={detailRef}
                     width={width}
-                    height={DETAIL_HEIGHT}
+                    height={detailHeight}
                     style={{ touchAction: 'none' }}
                 >
-                    <rect x={0} y={0} width={width} height={DETAIL_HEIGHT} fill="#ffffff" />
+                    <rect x={0} y={0} width={width} height={detailHeight} fill="#ffffff" />
                     {detailActivity != null && (
                         <g transform={`translate(0, ${DETAIL_PLOT_TOP})`}>
                             <path
@@ -402,7 +422,7 @@ export function Timeline({
                             x1={tick.x}
                             x2={tick.x}
                             y1={LABEL_ROW}
-                            y2={DETAIL_HEIGHT}
+                            y2={detailHeight}
                             stroke={tick.major ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.08)'}
                         />
                     ))}
@@ -425,8 +445,8 @@ export function Timeline({
                             key={time}
                             x1={detailX(time)}
                             x2={detailX(time)}
-                            y1={DETAIL_HEIGHT}
-                            y2={DETAIL_HEIGHT - (detailActivity != null ? 8 : 46)}
+                            y1={detailHeight}
+                            y2={detailHeight - (detailActivity != null ? 8 : 46)}
                             stroke={ACTIVITY_COLOUR}
                             strokeOpacity={detailActivity != null ? 0.25 : 0.55}
                         />
@@ -437,7 +457,7 @@ export function Timeline({
                                 x1={playheadX}
                                 x2={playheadX}
                                 y1={0}
-                                y2={DETAIL_HEIGHT}
+                                y2={detailHeight}
                                 stroke="#c0392b"
                                 strokeWidth={2}
                             />
@@ -458,7 +478,7 @@ export function Timeline({
                         x={0}
                         y={0}
                         width={width}
-                        height={DETAIL_HEIGHT}
+                        height={detailHeight}
                         fill="transparent"
                         style={{ cursor: 'grab' }}
                         onPointerDown={onDetailPointerDown}
@@ -470,15 +490,15 @@ export function Timeline({
                 <svg
                     className="timeline__overview"
                     width={width}
-                    height={OVERVIEW_HEIGHT}
+                    height={overviewHeight}
                     style={{ touchAction: 'none' }}
                 >
-                    <rect x={0} y={0} width={width} height={OVERVIEW_HEIGHT} fill="#fafafa" />
+                    <rect x={0} y={0} width={width} height={overviewHeight} fill="#fafafa" />
                     <rect
                         x={0}
                         y={0}
                         width={width}
-                        height={OVERVIEW_HEIGHT}
+                        height={overviewHeight}
                         fill={ACTIVITY_COLOUR}
                         fillOpacity={0.06}
                     />
@@ -503,7 +523,7 @@ export function Timeline({
                             x1={tick.x}
                             x2={tick.x}
                             y1={tick.major ? 0 : 8}
-                            y2={OVERVIEW_HEIGHT}
+                            y2={overviewHeight}
                             stroke={tick.major ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.07)'}
                         />
                     ))}
@@ -512,8 +532,8 @@ export function Timeline({
                             key={time}
                             x1={overviewX(time)}
                             x2={overviewX(time)}
-                            y1={OVERVIEW_HEIGHT}
-                            y2={OVERVIEW_HEIGHT - (overviewActivity != null ? 6 : 22)}
+                            y1={overviewHeight}
+                            y2={overviewHeight - (overviewActivity != null ? 6 : 22)}
                             stroke={ACTIVITY_COLOUR}
                             strokeOpacity={overviewActivity != null ? 0.22 : 0.5}
                         />
@@ -524,7 +544,7 @@ export function Timeline({
                                 <text
                                     key={`label-${tick.time}`}
                                     x={tick.x + 3}
-                                    y={OVERVIEW_HEIGHT - 4}
+                                    y={overviewHeight - 4}
                                     fontSize={9}
                                     fill="#5b5b5b"
                                 >
@@ -536,7 +556,7 @@ export function Timeline({
                         x={windowX}
                         y={0}
                         width={windowWidth}
-                        height={OVERVIEW_HEIGHT}
+                        height={overviewHeight}
                         fill="#1f6feb"
                         fillOpacity={0.15}
                         stroke="#1f6feb"
@@ -546,7 +566,7 @@ export function Timeline({
                         x1={overviewX(selectedTime)}
                         x2={overviewX(selectedTime)}
                         y1={0}
-                        y2={OVERVIEW_HEIGHT}
+                        y2={overviewHeight}
                         stroke="#c0392b"
                         strokeWidth={1.5}
                     />
@@ -554,7 +574,7 @@ export function Timeline({
                         x={0}
                         y={0}
                         width={width}
-                        height={OVERVIEW_HEIGHT}
+                        height={overviewHeight}
                         fill="transparent"
                         style={{ cursor: 'crosshair' }}
                         onPointerDown={onOverviewPointerDown}
