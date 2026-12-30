@@ -591,10 +591,12 @@ export function Timeline({
                         ? `${formatFull(viewStart)} – ${formatFull(viewEnd)}`
                         : `${formatDate(fullStart)} – ${formatDate(fullEnd)}`}
                 </p>
-                {zoomed && (
+                {zoomed ? (
                     <button type="button" className="timeline__reset" onClick={onResetZoom}>
                         Reset zoom
                     </button>
+                ) : (
+                    <span className="timeline__hint">Drag to zoom</span>
                 )}
             </div>
         </div>

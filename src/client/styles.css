@@ -203,6 +203,13 @@ body {
     color: #777;
 }
 
+.timeline__hint {
+    margin-left: auto;
+    font-size: 0.78rem;
+    color: #777;
+    white-space: nowrap;
+}
+
 .timeline__reset {
     margin: -0.2rem -0.35rem -0.2rem auto;
     padding: 0.2rem 0.35rem;
