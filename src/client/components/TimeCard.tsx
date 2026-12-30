@@ -229,20 +229,6 @@ export function TimeCard({
                     <div className="time-card__weather-station">
                         {weather.station.name} · {observedLabel}
                     </div>
-                    <div className="time-card__weather-source">
-                        <a
-                            href="https://www.bom.gov.au"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="Bureau of Meteorology"
-                            title="Bureau of Meteorology"
-                        >
-                            <span className="time-card__weather-source-full">
-                                © Bureau of Meteorology
-                            </span>
-                            <span className="time-card__weather-source-short">© BOM</span>
-                        </a>
-                    </div>
                 </div>
             )}
         </div>

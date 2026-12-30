@@ -115,7 +115,8 @@ export function MapView({
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution:
-                '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+                '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> | ' +
+                '&copy; <a href="https://www.bom.gov.au" target="_blank" rel="noopener noreferrer">Bureau of Meteorology</a>',
         }).addTo(map);
         const pane = map.createPane(CHANGES_PANE);
         pane.style.zIndex = '650';

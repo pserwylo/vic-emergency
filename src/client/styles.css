@@ -101,21 +101,10 @@ body {
     flex: none;
 }
 
-.time-card__weather-station,
-.time-card__weather-source {
+.time-card__weather-station {
     font-size: 0.62rem;
     line-height: 1.2;
     opacity: 0.75;
-}
-
-.time-card__weather-source-short {
-    display: none;
-}
-
-/* The card ignores pointer events so the map stays clickable; the attribution link must not. */
-.time-card__weather-source a {
-    color: inherit;
-    pointer-events: auto;
 }
 
 .timeline {
@@ -466,18 +455,6 @@ body {
 
     .time-card__weather-station {
         display: none;
-    }
-
-    .time-card__weather-source {
-        opacity: 0.8;
-    }
-
-    .time-card__weather-source-full {
-        display: none;
-    }
-
-    .time-card__weather-source-short {
-        display: inline;
     }
 
     .time-card__weather-wind-icon + .time-card__weather-wind-dir {
