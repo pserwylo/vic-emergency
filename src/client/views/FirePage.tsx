@@ -62,6 +62,7 @@ export function FirePage() {
     const [members, setMembers] = useState<FireMember[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [canEdit, setCanEdit] = useState(false);
+    const [zoomBounds, setZoomBounds] = useState<BBox | null>(null);
     const [cursor, setCursor] = useState<number | null>(null);
     const [playing, setPlaying] = useState(() => initial?.playing ?? false);
     const [loop, setLoop] = useState(() => initial?.loop ?? false);
@@ -227,6 +228,18 @@ export function FirePage() {
                     <button
                         type="button"
                         className="fire-page__link"
+                        disabled={bounds == null}
+                        onClick={() => {
+                            if (bounds != null) {
+                                setZoomBounds([...bounds]);
+                            }
+                        }}
+                    >
+                        Zoom to fire
+                    </button>
+                    <button
+                        type="button"
+                        className="fire-page__link"
                         onClick={() => navigator.clipboard?.writeText(window.location.href)}
                     >
                         Copy link
@@ -240,6 +253,7 @@ export function FirePage() {
                     highlights={null}
                     selectedTime={cursor}
                     initialBounds={bounds}
+                    zoomBounds={zoomBounds}
                     onBoundsChange={noop}
                 />
                 <TimeCard time={cursor} lat={centre.lat} lng={centre.lng} weather={weather} />
