@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { FeatureCollection, Geometry } from 'geojson';
-import { Gauge, Pause, Play, Repeat } from 'lucide-react';
+import { Copy, Gauge, Pause, Play, Repeat } from 'lucide-react';
 import { FireSlider } from '../components/FireSlider';
 import { MapView } from '../components/MapView';
 import { TimeCard } from '../components/TimeCard';
@@ -228,21 +228,12 @@ export function FirePage() {
                     <button
                         type="button"
                         className="fire-page__link"
-                        disabled={bounds == null}
-                        onClick={() => {
-                            if (bounds != null) {
-                                setZoomBounds([...bounds]);
-                            }
-                        }}
-                    >
-                        Zoom to fire
-                    </button>
-                    <button
-                        type="button"
-                        className="fire-page__link"
+                        aria-label="Copy link"
+                        title="Copy link"
                         onClick={() => navigator.clipboard?.writeText(window.location.href)}
                     >
-                        Copy link
+                        <Copy size={16} aria-hidden />
+                        <span className="fire-page__action-label">Copy link</span>
                     </button>
                 </div>
             </header>
@@ -255,6 +246,7 @@ export function FirePage() {
                     initialBounds={bounds}
                     zoomBounds={zoomBounds}
                     onBoundsChange={noop}
+                    onZoomToExtent={bounds != null ? () => setZoomBounds([...bounds]) : undefined}
                 />
                 <TimeCard time={cursor} lat={centre.lat} lng={centre.lng} weather={weather} />
             </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
@@ -79,6 +79,7 @@ export function MapView({
     initialBounds,
     zoomBounds,
     onBoundsChange,
+    onZoomToExtent,
     featureStyle,
 }: {
     collection: FeatureCollection | null;
@@ -87,10 +88,12 @@ export function MapView({
     initialBounds: BBox | null;
     zoomBounds?: BBox | null;
     onBoundsChange: (bbox: BBox) => void;
+    onZoomToExtent?: () => void;
     featureStyle?: L.PathOptions;
 }) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<L.Map | null>(null);
+    const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
     const layerRef = useRef<L.GeoJSON | null>(null);
     const highlightRef = useRef<L.GeoJSON | null>(null);
     const ringMarkersRef = useRef<L.Marker[]>([]);
@@ -98,6 +101,7 @@ export function MapView({
     const selectedTimeRef = useRef(selectedTime);
     const bucketCache = useRef<Map<L.Path, number>>(new Map());
     const onBoundsChangeRef = useRef(onBoundsChange);
+    const onZoomToExtentRef = useRef(onZoomToExtent);
 
     useEffect(() => {
         selectedTimeRef.current = selectedTime;
@@ -106,6 +110,10 @@ export function MapView({
     useEffect(() => {
         onBoundsChangeRef.current = onBoundsChange;
     }, [onBoundsChange]);
+
+    useEffect(() => {
+        onZoomToExtentRef.current = onZoomToExtent;
+    }, [onZoomToExtent]);
 
     useEffect(() => {
         if (containerRef.current == null || mapRef.current != null) {
@@ -121,6 +129,7 @@ export function MapView({
         const pane = map.createPane(CHANGES_PANE);
         pane.style.zIndex = '650';
         mapRef.current = map;
+        setMapInstance(map);
 
         if (initialBounds != null) {
             map.fitBounds(
@@ -146,8 +155,45 @@ export function MapView({
         return () => {
             map.remove();
             mapRef.current = null;
+            setMapInstance(null);
         };
     }, [initialBounds]);
+
+    const zoomToExtentEnabled = onZoomToExtent != null;
+    useEffect(() => {
+        if (mapInstance == null || !zoomToExtentEnabled) {
+            return;
+        }
+        const control = new L.Control({ position: 'topleft' });
+        control.onAdd = () => {
+            const container = L.DomUtil.create('div', 'leaflet-bar fire-map__zoom-extent');
+            const button = L.DomUtil.create(
+                'button',
+                'fire-map__zoom-extent-button',
+                container,
+            ) as HTMLButtonElement;
+            button.type = 'button';
+            button.title = 'Zoom to fire';
+            button.setAttribute('aria-label', 'Zoom to fire');
+            button.innerHTML =
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<path d="M8 3H5a2 2 0 0 0-2 2v3"/>' +
+                '<path d="M21 8V5a2 2 0 0 0-2-2h-3"/>' +
+                '<path d="M3 16v3a2 2 0 0 0 2 2h3"/>' +
+                '<path d="M16 21h3a2 2 0 0 0 2-2v-3"/>' +
+                '</svg>';
+            L.DomEvent.disableClickPropagation(container);
+            L.DomEvent.on(button, 'click', (event) => {
+                L.DomEvent.preventDefault(event);
+                onZoomToExtentRef.current?.();
+            });
+            return container;
+        };
+        control.addTo(mapInstance);
+        return () => {
+            control.remove();
+        };
+    }, [mapInstance, zoomToExtentEnabled]);
 
     useEffect(() => {
         const map = mapRef.current;

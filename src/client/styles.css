@@ -259,6 +259,9 @@ body {
 }
 
 .fire-page__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     background: none;
     border: none;
     color: #1f6feb;
@@ -283,6 +286,31 @@ body {
 .fire-page__map .map {
     position: absolute;
     inset: 0;
+}
+
+.fire-map__zoom-extent-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #000000;
+    cursor: pointer;
+}
+
+.fire-map__zoom-extent-button:hover,
+.fire-map__zoom-extent-button:focus {
+    background: #f4f4f4;
+}
+
+.leaflet-touch .fire-map__zoom-extent-button {
+    width: 30px;
+    height: 30px;
+    border-radius: 2px;
 }
 
 .fire-page__timeline {
@@ -449,6 +477,10 @@ body {
         flex-wrap: wrap;
         gap: 0.5rem 1rem;
         padding: 0.75rem 1rem;
+    }
+
+    .fire-page__action-label {
+        display: none;
     }
 
     .time-card {
