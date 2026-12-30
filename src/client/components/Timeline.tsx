@@ -132,6 +132,7 @@ export function Timeline({
     const fullSpan = Math.max(fullEnd - fullStart, MIN_SPAN);
     const [viewStart, viewEnd] = viewRange;
     const viewSpan = Math.max(viewEnd - viewStart, MIN_SPAN);
+    const zoomed = viewStart !== fullStart || viewEnd !== fullEnd;
 
     const detailX = useCallback(
         (time: number) => ((time - viewStart) / viewSpan) * width,
@@ -368,9 +369,6 @@ export function Timeline({
                         ))}
                     </select>
                 </label>
-                <button type="button" className="timeline__button" onClick={onResetZoom}>
-                    Reset zoom
-                </button>
                 <span className="timeline__readout">{formatFull(selectedTime)}</span>
             </div>
 
@@ -567,11 +565,18 @@ export function Timeline({
                 </svg>
             </div>
 
-            <p className="timeline__range">
-                {viewStart === fullStart && viewEnd === fullEnd
-                    ? `${formatDate(fullStart)} – ${formatDate(fullEnd)}`
-                    : `${formatFull(viewStart)} – ${formatFull(viewEnd)}`}
-            </p>
+            <div className="timeline__footer">
+                <p className="timeline__range">
+                    {zoomed
+                        ? `${formatFull(viewStart)} – ${formatFull(viewEnd)}`
+                        : `${formatDate(fullStart)} – ${formatDate(fullEnd)}`}
+                </p>
+                {zoomed && (
+                    <button type="button" className="timeline__reset" onClick={onResetZoom}>
+                        Reset zoom
+                    </button>
+                )}
+            </div>
         </div>
     );
 }

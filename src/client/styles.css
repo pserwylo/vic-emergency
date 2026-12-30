@@ -190,10 +190,34 @@ body {
     border-radius: 0 0 4px 4px;
 }
 
+.timeline__footer {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+}
+
 .timeline__range {
     margin: 0;
     font-size: 0.78rem;
     color: #777;
+}
+
+.timeline__reset {
+    margin: -0.2rem -0.35rem -0.2rem auto;
+    padding: 0.2rem 0.35rem;
+    border: none;
+    background: none;
+    color: #1f6feb;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    text-decoration: underline;
+    white-space: nowrap;
+}
+
+.timeline__reset:hover {
+    color: #1558b0;
 }
 
 .fire-page {
