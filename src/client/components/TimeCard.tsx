@@ -82,7 +82,7 @@ const weatherSummary = (
     const wind =
         weather.windSpdKmh == null
             ? null
-            : `${weather.windDir == null ? '' : `${weather.windDir} `}${weather.windSpdKmh}` +
+            : `${weather.windSpdKmh}` +
               `${weather.gustKmh == null ? '' : ` (${weather.gustKmh})`} km/h`;
     return { conditions: conditions === '' ? null : conditions, wind };
 };
@@ -203,11 +203,24 @@ export function TimeCard({
                                     <ArrowUp
                                         className="time-card__weather-wind-icon"
                                         size={12}
-                                        aria-hidden
+                                        role="img"
+                                        aria-label={
+                                            weather.windDir == null
+                                                ? 'Wind direction'
+                                                : `Wind from ${weather.windDir}`
+                                        }
                                         style={{
                                             transform: `rotate(${weather.windDirDeg + 180}deg)`,
                                         }}
                                     />
+                                )}
+                                {weather.windDir != null && (
+                                    <span
+                                        className="time-card__weather-wind-dir"
+                                        aria-hidden={weather.windDirDeg != null || undefined}
+                                    >
+                                        {weather.windDir}
+                                    </span>
                                 )}
                                 <span>{summary.wind}</span>
                             </div>
@@ -217,8 +230,17 @@ export function TimeCard({
                         {weather.station.name} · {observedLabel}
                     </div>
                     <div className="time-card__weather-source">
-                        <a href="https://www.bom.gov.au" target="_blank" rel="noopener noreferrer">
-                            © Bureau of Meteorology
+                        <a
+                            href="https://www.bom.gov.au"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Bureau of Meteorology"
+                            title="Bureau of Meteorology"
+                        >
+                            <span className="time-card__weather-source-full">
+                                © Bureau of Meteorology
+                            </span>
+                            <span className="time-card__weather-source-short">© BOM</span>
                         </a>
                     </div>
                 </div>

@@ -108,6 +108,10 @@ body {
     opacity: 0.75;
 }
 
+.time-card__weather-source-short {
+    display: none;
+}
+
 /* The card ignores pointer events so the map stays clickable; the attribution link must not. */
 .time-card__weather-source a {
     color: inherit;
@@ -428,6 +432,56 @@ body {
     to {
         transform: scale(0.72);
         opacity: 0;
+    }
+}
+
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+    .time-card {
+        top: 8px;
+        right: 8px;
+        width: 124px;
+        padding: 0.5rem;
+        border-radius: 10px;
+    }
+
+    .time-card > svg {
+        width: 100px;
+        margin: 0 auto;
+    }
+
+    .time-card__readout {
+        margin-top: 0.1rem;
+        font-size: 0.72rem;
+        font-weight: 500;
+    }
+
+    .time-card__weather {
+        margin-top: 0.3rem;
+    }
+
+    .time-card__weather-values {
+        font-size: 0.75rem;
+        font-weight: 400;
+    }
+
+    .time-card__weather-station {
+        display: none;
+    }
+
+    .time-card__weather-source {
+        opacity: 0.8;
+    }
+
+    .time-card__weather-source-full {
+        display: none;
+    }
+
+    .time-card__weather-source-short {
+        display: inline;
+    }
+
+    .time-card__weather-wind-icon + .time-card__weather-wind-dir {
+        display: none;
     }
 }
 
