@@ -66,11 +66,7 @@ export default function EditorialApp() {
         const path = location.pathname;
         if (path.startsWith('/manage/fires/')) {
             const slug = decodeURIComponent(path.slice('/manage/fires/'.length));
-            return [
-                { label: 'Vic Fires', to: '/manage' },
-                { label: 'Candidate fires', to: '/manage' },
-                { label: fireName ?? slug },
-            ];
+            return [{ label: 'Vic Fires', to: '/manage' }, { label: fireName ?? slug }];
         }
         if (path === '/manage/jobs') {
             return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Import log' }];
@@ -81,7 +77,7 @@ export default function EditorialApp() {
         if (path === '/manage/account') {
             return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Account' }];
         }
-        return [{ label: 'Vic Fires', to: '/manage' }, { label: 'Candidate fires' }];
+        return [{ label: 'Vic Fires' }];
     })();
 
     const adminLinks = (

@@ -9,6 +9,8 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import { DataGrid } from '@mui/x-data-grid';
 import type { GridColDef, GridRowParams } from '@mui/x-data-grid';
 import { CircleCheck, CircleDashed, CircleMinus, GitMerge } from 'lucide-react';
@@ -47,12 +49,12 @@ const rankOf = (order: readonly string[], value: string): number => {
     return index === -1 ? 0 : index + 1;
 };
 
-const columns: GridColDef<Row>[] = [
+const buildColumns = (isNarrow: boolean): GridColDef<Row>[] => [
     {
         field: 'name',
         headerName: 'Fire',
         flex: 1,
-        minWidth: 240,
+        minWidth: isNarrow ? 160 : 240,
         sortComparator: (a: string, b: string) =>
             a.localeCompare(b, undefined, { sensitivity: 'base' }),
         renderCell: (params) => {
@@ -77,19 +79,23 @@ const columns: GridColDef<Row>[] = [
         },
     },
     {
-        field: 'significance',
-        headerName: 'Tier',
-        width: 120,
-        valueGetter: (_value, row) => rankOf(TIER_ORDER, row.significance),
-        valueFormatter: (value: number) => TIER_ORDER[value - 1] ?? '',
-    },
-    {
         field: 'lastSeen',
         headerName: 'Last seen',
         width: 170,
         type: 'number',
         valueFormatter: (value: number) => formatFull(value),
     },
+    ...(isNarrow
+        ? []
+        : [
+              {
+                  field: 'significance',
+                  headerName: 'Tier',
+                  width: 120,
+                  valueGetter: (_value: unknown, row: Row) => rankOf(TIER_ORDER, row.significance),
+                  valueFormatter: (value: number) => TIER_ORDER[value - 1] ?? '',
+              } satisfies GridColDef<Row>,
+          ]),
     {
         field: 'area',
         headerName: 'Area (ha)',
@@ -117,6 +123,8 @@ const toRow = (fire: FireListItem): Row => ({
 
 export function QueuePage() {
     const navigate = useNavigate();
+    const theme = useTheme();
+    const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
     const [fires, setFires] = useState<FireListItem[]>([]);
     const [significance, setSignificance] = useState('');
     const [statuses, setStatuses] = useState<string[]>(['suggested', 'confirmed']);
@@ -146,6 +154,7 @@ export function QueuePage() {
     }, []);
 
     const rows = useMemo(() => fires.map(toRow), [fires]);
+    const columns = useMemo(() => buildColumns(isNarrow), [isNarrow]);
 
     const onRowClick = (params: GridRowParams<Row>) => {
         navigate(`/manage/fires/${params.row.slug}`);
@@ -153,15 +162,13 @@ export function QueuePage() {
 
     return (
         <Box sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'baseline' }}>
-                <Typography variant="h5">Candidate fires</Typography>
-                {lastRun?.finished_at != null && (
-                    <Typography variant="caption" color="text.secondary">
-                        Suggestions last updated {formatFull(Date.parse(lastRun.finished_at))}
-                    </Typography>
-                )}
-            </Stack>
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <Typography variant="h5">Candidate fires</Typography>
+            <Stack
+                direction="row"
+                spacing={2}
+                useFlexGap
+                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+            >
                 <TextField
                     select
                     size="small"
@@ -176,33 +183,35 @@ export function QueuePage() {
                     <MenuItem value="minor">Minor</MenuItem>
                     <MenuItem value="insignificant">Insignificant</MenuItem>
                 </TextField>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <Typography variant="caption" color="text.secondary">
-                        Status
-                    </Typography>
-                    <ToggleButtonGroup
-                        size="small"
-                        value={statuses}
-                        onChange={(_event, next: string[]) => setStatuses(next)}
-                        aria-label="Status filter"
-                    >
-                        {STATUS_FILTERS.map((status) => {
-                            const meta = STATUS_META[status];
-                            const Icon = meta.Icon;
-                            return (
-                                <ToggleButton
-                                    key={status}
-                                    value={status}
-                                    aria-label={meta.label}
-                                    sx={{ textTransform: 'none', gap: 0.5 }}
-                                >
-                                    <Icon size={14} aria-hidden />
-                                    {meta.label}
-                                </ToggleButton>
-                            );
-                        })}
-                    </ToggleButtonGroup>
-                </Stack>
+                <ToggleButtonGroup
+                    size="small"
+                    value={statuses}
+                    onChange={(_event, next: string[]) => setStatuses(next)}
+                    aria-label="Status filter"
+                >
+                    {STATUS_FILTERS.map((status) => {
+                        const meta = STATUS_META[status];
+                        const Icon = meta.Icon;
+                        const button = (
+                            <ToggleButton
+                                key={status}
+                                value={status}
+                                aria-label={meta.label}
+                                sx={{ textTransform: 'none', gap: 0.5 }}
+                            >
+                                <Icon size={14} aria-hidden />
+                                {!isNarrow && meta.label}
+                            </ToggleButton>
+                        );
+                        return isNarrow ? (
+                            <Tooltip key={status} title={meta.label}>
+                                {button}
+                            </Tooltip>
+                        ) : (
+                            button
+                        );
+                    })}
+                </ToggleButtonGroup>
                 <Box sx={{ flexGrow: 1 }} />
             </Stack>
             {fires.length === 0 ? (
@@ -218,10 +227,15 @@ export function QueuePage() {
                         pageSizeOptions={[25, 50, 100]}
                         initialState={{
                             pagination: { paginationModel: { pageSize: 50 } },
-                            sorting: { sortModel: [{ field: 'score', sort: 'desc' }] },
+                            sorting: { sortModel: [{ field: 'lastSeen', sort: 'desc' }] },
                         }}
                     />
                 </Box>
+            )}
+            {lastRun?.finished_at != null && (
+                <Typography variant="caption" color="text.secondary">
+                    Last updated {formatFull(Date.parse(lastRun.finished_at))}
+                </Typography>
             )}
         </Box>
     );
