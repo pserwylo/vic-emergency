@@ -59,9 +59,16 @@ export function nearestTimepoint(sortedAsc: number[], time: number): number {
     return time - below <= above - time ? below : above;
 }
 
-const fullFormatter = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
+const fullFormatter = new Intl.DateTimeFormat('en-AU', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+});
 const dateFormatter = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
-const timeFormatter = new Intl.DateTimeFormat('en-AU', { timeStyle: 'short' });
+const timeFormatter = new Intl.DateTimeFormat('en-AU', {
+    timeStyle: 'short',
+    hourCycle: 'h23',
+});
 
 export const formatFull = (time: number): string => fullFormatter.format(new Date(time));
 export const formatDate = (time: number): string => dateFormatter.format(new Date(time));
