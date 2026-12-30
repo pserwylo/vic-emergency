@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureCollection } from 'geojson';
 import { MapView } from './components/MapView';
+import { PublicNav } from './components/PublicNav';
 import { Timeline } from './components/Timeline';
 import { TimeCard } from './components/TimeCard';
 import { useWeather } from './components/useWeather';
@@ -267,6 +268,7 @@ export function App() {
 
     return (
         <div className="app">
+            <PublicNav />
             <div className="app__map">
                 <MapView
                     collection={renderCollection}

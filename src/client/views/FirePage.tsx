@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { FeatureCollection, Geometry } from 'geojson';
 import { Copy, Gauge, Pause, Play, Repeat } from 'lucide-react';
 import { FireSlider } from '../components/FireSlider';
+import { PublicNav } from '../components/PublicNav';
 import { MapView } from '../components/MapView';
 import { TimeCard } from '../components/TimeCard';
 import { useFireSnapshot } from '../components/useFireSnapshot';
@@ -237,7 +238,7 @@ export function FirePage() {
     if (error != null) {
         return (
             <div className="app-message app-message--error">
-                Could not load fire: {error}. <Link to="/">Back to the map</Link>.
+                Could not load fire: {error}. <Link to="/map">Back to the map</Link>.
             </div>
         );
     }
@@ -250,6 +251,7 @@ export function FirePage() {
 
     return (
         <div className="fire-page">
+            <PublicNav />
             <header className="fire-page__header">
                 <div>
                     <h1 className="fire-page__title">{displayName}</h1>

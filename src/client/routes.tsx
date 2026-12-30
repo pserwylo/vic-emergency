@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { App } from './App';
 import { FirePage } from './views/FirePage';
+import { HomePage } from './views/HomePage';
 import { StoryListPage } from './views/StoryListPage';
 import { StoryPage } from './views/StoryPage';
 import { EventPage } from './views/EventPage';
@@ -14,7 +15,8 @@ export function AppRoutes() {
     return (
         <Suspense fallback={<Loading />}>
             <Routes>
-                <Route path="/" element={<App />} />
+                <Route path="/" element={<HomePage />} />
+                <Route path="/map" element={<App />} />
                 <Route path="/fires/:slug" element={<FirePage />} />
                 <Route path="/events/:slug" element={<EventPage />} />
                 <Route path="/stories" element={<StoryListPage />} />
@@ -24,7 +26,8 @@ export function AppRoutes() {
                     path="*"
                     element={
                         <div className="app-message">
-                            Not found. <Link to="/">Back to the map</Link>.
+                            Not found. <Link to="/">Back to home</Link> or{' '}
+                            <Link to="/map">explore the map</Link>.
                         </div>
                     }
                 />

@@ -58,7 +58,8 @@ Grouping and naming live in an unlisted management area, backed by the `fire*` t
 job derives candidate fires from the snapshot history; editors confirm, name, merge, split or
 mark them insignificant. Confirmed fires survive a re-seed.
 
-- `/` — public explorer
+- `/` — public home page with featured confirmed fires
+- `/map` — public explorer
 - `/fires/:slug` — shareable per-fire page (logged-in editors also get an “Edit fire” link)
 - `/manage` — candidate fires queue (unlisted, `noindex`)
 - `/manage/fires/:slug` — name / merge / split / history workbench
