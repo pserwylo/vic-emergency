@@ -348,6 +348,21 @@ body {
     box-shadow: none;
 }
 
+.fire-page__toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.25rem;
+    transform: translateX(-50%);
+    z-index: 2000;
+    padding: 0.5rem 0.85rem;
+    border-radius: 6px;
+    background: #263238;
+    color: #ffffff;
+    font-size: 0.85rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+}
+
 .fire-page__slider {
     display: block;
 }

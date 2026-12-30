@@ -79,6 +79,7 @@ export function FirePage() {
     const [error, setError] = useState<string | null>(null);
     const [canEdit, setCanEdit] = useState(false);
     const [zoomBounds, setZoomBounds] = useState<BBox | null>(null);
+    const [copied, setCopied] = useState(false);
     const [cursor, setCursor] = useState<number | null>(null);
     const [playing, setPlaying] = useState(() => initial?.playing ?? false);
     const [loop, setLoop] = useState(() => initial?.loop ?? false);
@@ -88,9 +89,19 @@ export function FirePage() {
     });
 
     const cursorRef = useRef(cursor);
+    const copyTimerRef = useRef<number | null>(null);
     useEffect(() => {
         cursorRef.current = cursor;
     }, [cursor]);
+
+    useEffect(
+        () => () => {
+            if (copyTimerRef.current != null) {
+                window.clearTimeout(copyTimerRef.current);
+            }
+        },
+        [],
+    );
 
     useEffect(() => {
         fetchMe()
@@ -207,6 +218,22 @@ export function FirePage() {
         setPlaying((previous) => !previous);
     };
 
+    const copyLink = async () => {
+        if (navigator.clipboard == null) {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            setCopied(true);
+            if (copyTimerRef.current != null) {
+                window.clearTimeout(copyTimerRef.current);
+            }
+            copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+        } catch {
+            /* clipboard permission denied */
+        }
+    };
+
     if (error != null) {
         return (
             <div className="app-message app-message--error">
@@ -246,7 +273,7 @@ export function FirePage() {
                         className="fire-page__link"
                         aria-label="Copy link"
                         title="Copy link"
-                        onClick={() => navigator.clipboard?.writeText(window.location.href)}
+                        onClick={() => void copyLink()}
                     >
                         <Copy size={16} aria-hidden />
                         <span className="fire-page__action-label">Copy link</span>
@@ -326,6 +353,11 @@ export function FirePage() {
                     />
                 </div>
             </div>
+            {copied && (
+                <div className="fire-page__toast" role="status" aria-live="polite">
+                    Link copied to clipboard
+                </div>
+            )}
         </div>
     );
 }
